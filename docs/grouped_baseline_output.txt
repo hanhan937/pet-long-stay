@@ -1,0 +1,48 @@
+Loaded data\processed\pets_long_stay_clean.csv: 161,934 rows
+
+======================================================================
+1. ROW-LEVEL SPLIT (as in prepare_pet_data.py)
+======================================================================
+Animals in both sets: 4,803; test rows from those animals: 5,215
+
+======================================================================
+2. SPLIT GROUPED BY ANIMAL ID AND BASELINE
+======================================================================
+Animals in both sets: 0; test rows from those animals: 0
+Train rows: 129,544; test rows: 32,390
+Majority class in training set: 0
+Baseline accuracy          : 0.797
+Baseline balanced accuracy : 0.500
+Baseline recall (long_stay): 0.000
+Baseline F1 (long_stay)    : 0.000
+
+======================================================================
+3. LONG-STAY RATES USED IN SECTION 4
+======================================================================
+long_stay rate by age group (rate, count):
+                 mean   size
+age_days                    
+under 2 months  0.337  39202
+2-12 months     0.129  59897
+1-7 years       0.190  50847
+7+ years        0.167  10825
+
+long_stay rate by Intake Condition (rate, count):
+                   mean    size
+Intake Condition               
+Normal            0.197  139419
+Injured           0.244    9120
+Sick              0.189    5897
+Nursing           0.314    3718
+Neonatal          0.260    1831
+Medical           0.281     570
+
+long_stay rate by Intake Type (rate, count):
+                     mean    size
+Intake Type                      
+Stray               0.200  116063
+Owner Surrender     0.230   34060
+Public Assist       0.129    9758
+Abandoned           0.277    1809
+Euthanasia Request  0.045     243
+Wildlife            0.000       1

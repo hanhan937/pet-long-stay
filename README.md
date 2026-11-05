@@ -59,6 +59,19 @@ splits train/test and scores a majority-class baseline. It writes:
 
 The output of the latest run is saved in `docs/data_check_output.txt`.
 
+## Grouped split and Section 4 numbers
+
+After the data script, run:
+
+```bash
+uv run python src/grouped_baseline.py
+```
+
+It splits 80/20 grouped by Animal ID (so repeat visits of one animal never land in both sets),
+scores the majority-class baseline on that split, and prints the long-stay rates by age group,
+intake condition and intake type used in proposal Section 4. The output of the latest run is
+saved in `docs/grouped_baseline_output.txt`.
+
 ## Run the app
 
 ```bash
@@ -78,7 +91,7 @@ The app is currently a placeholder. It has the input form but no model yet.
 ├── docs/                proposal, notes, script output
 ├── figures/             plots for the proposal and report
 ├── notebooks/           exploratory notebooks
-├── src/                 Python scripts (prepare_pet_data.py)
+├── src/                 Python scripts (prepare_pet_data.py, grouped_baseline.py)
 ├── pyproject.toml       project dependencies (from the course environment)
 └── uv.lock              pinned versions
 ```
