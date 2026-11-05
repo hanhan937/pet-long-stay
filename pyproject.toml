@@ -1,0 +1,36 @@
+[project]
+name = "cs6983-pet-long-stay"
+version = "0.1.0"
+description = "CS 6983 project: predicting long shelter stays (>30 days) for cats and dogs at the Austin Animal Center."
+requires-python = "==3.13.*"
+
+dependencies = [
+    # --- Core data stack ---
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "scipy",
+    "patsy",
+    # --- Machine learning ---
+    "scikit-learn",
+    "joblib",
+    "mlxtend",
+    # --- Visualization ---
+    "matplotlib",
+    "seaborn",
+    "plotly",
+    "pillow",
+    # --- Notebooks ---
+    "jupyterlab",
+    "ipykernel",
+    "ipywidgets",
+    # --- Deployment & serving ---
+    "flask",
+    "connexion[flask,swagger-ui]",
+    "streamlit",
+    "requests",
+    "openpyxl>=3.1.5",
+]
+
+[tool.uv]
+# Students should never need to edit anything below this line.
