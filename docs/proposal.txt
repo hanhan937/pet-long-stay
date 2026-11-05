@@ -8,7 +8,7 @@ Data (public, City of Austin Open Data):
 - Outcomes: https://data.austintexas.gov/Health-and-Community-Services/Austin-Animal-Center-Outcomes-10-01-2013-to-05-05-/9t4d-g238/about_data
 
 Locations on my machine:
-- Local clone of our GitHub repo (github.com/yunsheng/cs6983-project): [PATH TO REPO]
+- Local clone of our GitHub repo (https://github.khoury.northeastern.edu/yunsheng/cs6983-pet-long-stay): [PATH TO REPO]
 - The course's environment files from a homework assignment (pyproject.toml and uv.lock): [D:\Code\CS6983\cs6983-assignments]
 - The two downloaded CSVs and my script prepare_pet_data.py: [PATH TO CSV FOLDER]
 
