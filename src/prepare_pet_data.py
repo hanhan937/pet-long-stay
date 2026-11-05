@@ -56,11 +56,24 @@ def find_csv(keyword):
     return files[0]
 
 
+# Some outcome timestamps end with a UTC offset (e.g. "-05:00") while most have none.
+# Mixing the two makes pandas drop the naive ones, so we strip any trailing offset
+# and treat every timestamp as Austin local time (naive datetime).
+UTC_OFFSET_RE = r"(?:Z|[+-]\d{2}:\d{2})$"
+MAX_UNPARSEABLE_SHARE = 0.01
+
+
+def count_utc_offsets(series):
+    return int(series.astype("string").str.strip().str.contains(
+        UTC_OFFSET_RE, regex=True, na=False).sum())
+
+
 def parse_dt(series):
+    text = series.astype("string").str.strip().str.replace(UTC_OFFSET_RE, "", regex=True)
     try:
-        return pd.to_datetime(series, format="mixed", errors="coerce")
+        return pd.to_datetime(text, format="mixed", errors="coerce")
     except (TypeError, ValueError):
-        return pd.to_datetime(series, errors="coerce")
+        return pd.to_datetime(text, errors="coerce")
 
 
 UNIT_DAYS = {"day": 1, "week": 7, "month": 30.44, "year": 365.25}
@@ -106,10 +119,18 @@ print(intake[needed_in].isna().mean().round(4).to_string())
 
 # ----------------------------------------------------------------------
 header("2. CLEAN: cats and dogs only, remove duplicates")
+print(f"Rows with a trailing UTC offset (stripped; treated as Austin local time): "
+      f"intake {count_utc_offsets(intake['DateTime']):,}, "
+      f"outcome {count_utc_offsets(outcome['DateTime']):,}")
 intake["intake_time"] = parse_dt(intake["DateTime"])
 outcome["outcome_time"] = parse_dt(outcome["DateTime"])
 print(f"Unparseable dates: intake {intake['intake_time'].isna().sum():,}, "
       f"outcome {outcome['outcome_time'].isna().sum():,}")
+for name, col in [("intake", intake["intake_time"]), ("outcome", outcome["outcome_time"])]:
+    share = col.isna().mean()
+    if share > MAX_UNPARSEABLE_SHARE:
+        sys.exit(f"Stopping: {share:.2%} of {name} dates could not be parsed "
+                 f"(limit {MAX_UNPARSEABLE_SHARE:.0%}). Check the DateTime format.")
 intake = intake.dropna(subset=["intake_time"])
 outcome = outcome.dropna(subset=["outcome_time"])
 

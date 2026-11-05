@@ -1,0 +1,165 @@
+
+======================================================================
+1. LOAD
+======================================================================
+Intake file : data\raw\Austin_Animal_Center_Intakes_(10_01_2013_to_05_05_2025)_20261104.csv  -> 173,812 rows
+Outcome file: data\raw\Austin_Animal_Center_Outcomes_(10_01_2013_to_05_05_2025)_20261104.csv -> 173,775 rows
+Intake columns : ['Animal ID', 'Name', 'DateTime', 'MonthYear', 'Found Location', 'Intake Type', 'Intake Condition', 'Animal Type', 'Sex upon Intake', 'Age upon Intake', 'Breed', 'Color']
+Outcome columns: ['Animal ID', 'Date of Birth', 'Name', 'DateTime', 'MonthYear', 'Outcome Type', 'Outcome Subtype', 'Animal Type', 'Sex upon Outcome', 'Age upon Outcome', 'Breed', 'Color']
+
+Missing values (share) in intake columns we use:
+Animal ID           0.0
+DateTime            0.0
+Animal Type         0.0
+Intake Type         0.0
+Intake Condition    0.0
+Sex upon Intake     0.0
+Age upon Intake     0.0
+Breed               0.0
+Color               0.0
+
+======================================================================
+2. CLEAN: cats and dogs only, remove duplicates
+======================================================================
+Rows with a trailing UTC offset (stripped; treated as Austin local time): intake 0, outcome 3,584
+Unparseable dates: intake 0, outcome 0
+
+Animal types in intake data:
+Animal Type
+Dog          94608
+Cat          69324
+Other         8968
+Bird           878
+Livestock       34
+
+Cat/dog intakes after removing duplicates: 163,895 (removed 37)
+Outcomes after removing duplicates: 173,748 (removed 27)
+Unique cat/dog animals: 146,450
+Animals with more than one intake: 13,421 (9.2%); max intakes for one animal: 33
+
+======================================================================
+3. MATCH each intake to its outcome
+======================================================================
+Data ends: 2025-05-05 07:22:00. Intakes after 2025-04-05 are excluded, because a 30-day stay could not be observed yet.
+Eligible intakes: 163,016
+  matched to an outcome          : 161,934
+  no outcome at all              : 1,040
+  next outcome is after re-entry : 42
+
+Unmatched eligible intakes by year (check whether they cluster):
+intake_time
+2013      2
+2014     49
+2015     64
+2016     54
+2017    114
+2018    110
+2019    106
+2020     27
+2021     15
+2022     19
+2023     28
+2024    145
+2025    349
+
+======================================================================
+4. LABEL: long_stay
+======================================================================
+Final labeled rows: 161,934
+long_stay = 0 (<= 30 days): 129,085 (79.7%)
+long_stay = 1 (>  30 days): 32,849 (20.3%)
+Saved plot: figures\target_distribution.png
+
+======================================================================
+5. POSSIBLE SURPRISES (pick the one your team finds most interesting)
+======================================================================
+Length of stay in days:
+count    161934.0
+mean         22.0
+std          49.4
+min           0.0
+25%           2.4
+50%           6.2
+75%          21.5
+90%          57.2
+99%         220.1
+max        1912.9
+Share leaving within 1 day: 16.2%
+Ages that could not be parsed: 0; negative ages: 9
+Distinct breeds: 2,754; distinct colors: 618
+
+long_stay rate by Animal Type (rate, count):
+              mean   size
+Animal Type              
+Dog          0.161  93614
+Cat          0.260  68320
+
+long_stay rate by Intake Type (rate, count):
+                     mean    size
+Intake Type                      
+Stray               0.200  116063
+Owner Surrender     0.230   34060
+Public Assist       0.129    9758
+Abandoned           0.277    1809
+Euthanasia Request  0.045     243
+Wildlife            0.000       1
+
+long_stay rate by Intake Condition (rate, count):
+                   mean    size
+Intake Condition               
+Normal            0.197  139419
+Injured           0.244    9120
+Sick              0.189    5897
+Nursing           0.314    3718
+Neonatal          0.260    1831
+Medical           0.281     570
+Aged              0.113     520
+Other             0.248     331
+Pregnant          0.252     155
+Feral             0.120     142
+
+long_stay rate by outcome_type (rate, count):
+                  mean   size
+outcome_type                 
+Adoption         0.347  82426
+Transfer         0.073  46488
+Return to Owner  0.007  25375
+Euthanasia       0.079   4664
+Died             0.111   1362
+Rto-Adopt        0.117   1234
+Disposal         0.024    252
+Missing          0.619     84
+Relocate         0.000      7
+Stolen           0.200      5
+
+Note: outcome_type is only known AFTER the stay. It is useful for understanding the data but must NOT be used as a model input.
+
+======================================================================
+6. ONE ROW, EXPLAINED (random row)
+======================================================================
+                                   33800
+Animal ID                        A711250
+Animal Type                          Cat
+Breed             Domestic Shorthair Mix
+Color                       Orange Tabby
+Sex upon Intake              Intact Male
+Age upon Intake                  3 weeks
+Intake Type                        Stray
+Intake Condition                    Sick
+intake_time          2015-09-04 12:23:00
+outcome_time         2016-01-13 17:38:00
+outcome_type                    Adoption
+los_days                       131.21875
+long_stay                              1
+
+======================================================================
+7. TRAIN/TEST SPLIT AND BASELINE
+======================================================================
+Train rows: 129,547; test rows: 32,387
+Majority class in training set: 0
+Baseline accuracy          : 0.797
+Baseline balanced accuracy : 0.500
+Baseline recall (long_stay): 0.000
+Baseline F1 (long_stay)    : 0.000
+
+Saved cleaned data for the team: data\processed\pets_long_stay_clean.csv
