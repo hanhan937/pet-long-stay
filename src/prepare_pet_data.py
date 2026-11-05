@@ -1,0 +1,241 @@
+"""
+CS 6983 project proposal - data reality check for the pet long-stay project.
+
+What this script does:
+  1. Loads the Austin Animal Center intake and outcome CSVs.
+  2. Keeps cats and dogs, removes duplicate records.
+  3. Matches each intake to the first outcome after it (same Animal ID),
+     and rejects the match if the animal came back in before that outcome.
+  4. Creates the label long_stay = 1 if the stay is longer than 30 days.
+  5. Prints the numbers the proposal needs and saves a target plot.
+  6. Splits train/test and scores a majority-class baseline.
+
+Put the two downloaded CSVs in data/raw/ and run from the repo root:
+    uv run python src/prepare_pet_data.py
+Outputs:
+    figures/target_distribution.png
+    data/processed/pets_long_stay_clean.csv
+"""
+
+import glob
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from sklearn.metrics import (accuracy_score, balanced_accuracy_score,
+                             f1_score, recall_score)
+from sklearn.model_selection import train_test_split
+
+LONG_STAY_DAYS = 30      # label threshold (the team can change it)
+RANDOM_STATE = 42        # makes the split and the random row reproducible
+TEST_SIZE = 0.2
+
+# Paths are relative to the repo root (run the script from there).
+RAW_DIR = os.path.join("data", "raw")
+PROCESSED_DIR = os.path.join("data", "processed")
+FIGURES_DIR = "figures"
+PLOT_PATH = os.path.join(FIGURES_DIR, "target_distribution.png")
+CLEAN_PATH = os.path.join(PROCESSED_DIR, "pets_long_stay_clean.csv")
+
+
+def header(title):
+    print("\n" + "=" * 70 + "\n" + title + "\n" + "=" * 70)
+
+
+def find_csv(keyword):
+    files = [f for f in glob.glob(os.path.join(RAW_DIR, "*.csv"))
+             if keyword.lower() in os.path.basename(f).lower()]
+    if len(files) != 1:
+        sys.exit(f"Expected exactly one CSV with '{keyword}' in its name in {RAW_DIR}/, "
+                 f"found: {files}")
+    return files[0]
+
+
+def parse_dt(series):
+    try:
+        return pd.to_datetime(series, format="mixed", errors="coerce")
+    except (TypeError, ValueError):
+        return pd.to_datetime(series, errors="coerce")
+
+
+UNIT_DAYS = {"day": 1, "week": 7, "month": 30.44, "year": 365.25}
+
+
+def age_to_days(text):
+    """'2 years' -> 730.5, '3 weeks' -> 21. Returns NaN if it cannot parse."""
+    if not isinstance(text, str):
+        return np.nan
+    parts = text.strip().split()
+    if len(parts) != 2:
+        return np.nan
+    try:
+        number = float(parts[0])
+    except ValueError:
+        return np.nan
+    return number * UNIT_DAYS.get(parts[1].lower().rstrip("s"), np.nan)
+
+
+# ----------------------------------------------------------------------
+header("1. LOAD")
+intake_file, outcome_file = find_csv("intake"), find_csv("outcome")
+intake = pd.read_csv(intake_file, low_memory=False)
+outcome = pd.read_csv(outcome_file, low_memory=False)
+intake.columns = intake.columns.str.strip()
+outcome.columns = outcome.columns.str.strip()
+print(f"Intake file : {intake_file}  -> {len(intake):,} rows")
+print(f"Outcome file: {outcome_file} -> {len(outcome):,} rows")
+print("Intake columns :", list(intake.columns))
+print("Outcome columns:", list(outcome.columns))
+
+needed_in = ["Animal ID", "DateTime", "Animal Type", "Intake Type", "Intake Condition",
+             "Sex upon Intake", "Age upon Intake", "Breed", "Color"]
+needed_out = ["Animal ID", "DateTime", "Outcome Type"]
+missing = [c for c in needed_in if c not in intake.columns] + \
+          [c for c in needed_out if c not in outcome.columns]
+if missing:
+    sys.exit(f"These expected columns were not found: {missing}. "
+             "Compare with the column lists above and edit the names in the script.")
+
+print("\nMissing values (share) in intake columns we use:")
+print(intake[needed_in].isna().mean().round(4).to_string())
+
+# ----------------------------------------------------------------------
+header("2. CLEAN: cats and dogs only, remove duplicates")
+intake["intake_time"] = parse_dt(intake["DateTime"])
+outcome["outcome_time"] = parse_dt(outcome["DateTime"])
+print(f"Unparseable dates: intake {intake['intake_time'].isna().sum():,}, "
+      f"outcome {outcome['outcome_time'].isna().sum():,}")
+intake = intake.dropna(subset=["intake_time"])
+outcome = outcome.dropna(subset=["outcome_time"])
+
+print("\nAnimal types in intake data:")
+print(intake["Animal Type"].value_counts().to_string())
+intake = intake[intake["Animal Type"].isin(["Dog", "Cat"])].copy()
+
+n_before_in, n_before_out = len(intake), len(outcome)
+intake = intake.drop_duplicates(subset=["Animal ID", "intake_time"])
+outcome = outcome.drop_duplicates(subset=["Animal ID", "outcome_time"])
+print(f"\nCat/dog intakes after removing duplicates: {len(intake):,} "
+      f"(removed {n_before_in - len(intake):,})")
+print(f"Outcomes after removing duplicates: {len(outcome):,} "
+      f"(removed {n_before_out - len(outcome):,})")
+
+visits = intake.groupby("Animal ID").size()
+print(f"Unique cat/dog animals: {len(visits):,}")
+print(f"Animals with more than one intake: {(visits > 1).sum():,} "
+      f"({(visits > 1).mean():.1%}); max intakes for one animal: {visits.max()}")
+
+# ----------------------------------------------------------------------
+header("3. MATCH each intake to its outcome")
+# Rule: first outcome at or after the intake, for the same Animal ID,
+# and it must happen before the animal's next intake.
+intake = intake.sort_values(["Animal ID", "intake_time"])
+intake["next_intake_time"] = intake.groupby("Animal ID")["intake_time"].shift(-1)
+
+out_small = outcome[["Animal ID", "outcome_time", "Outcome Type"]].rename(
+    columns={"Outcome Type": "outcome_type"})
+matched = pd.merge_asof(
+    intake.sort_values("intake_time"),
+    out_small.sort_values("outcome_time"),
+    left_on="intake_time", right_on="outcome_time",
+    by="Animal ID", direction="forward")
+
+has_outcome = matched["outcome_time"].notna()
+before_next = matched["next_intake_time"].isna() | (
+    matched["outcome_time"] <= matched["next_intake_time"])
+matched["valid_match"] = has_outcome & before_next
+
+data_end = max(intake["intake_time"].max(), outcome["outcome_time"].max())
+cutoff = data_end - pd.Timedelta(days=LONG_STAY_DAYS)
+eligible = matched["intake_time"] <= cutoff
+print(f"Data ends: {data_end}. Intakes after {cutoff.date()} are excluded, because "
+      f"a {LONG_STAY_DAYS}-day stay could not be observed yet.")
+print(f"Eligible intakes: {eligible.sum():,}")
+print(f"  matched to an outcome          : {(eligible & matched['valid_match']).sum():,}")
+print(f"  no outcome at all              : {(eligible & ~has_outcome).sum():,}")
+print(f"  next outcome is after re-entry : {(eligible & has_outcome & ~before_next).sum():,}")
+
+unmatched = matched[eligible & ~matched["valid_match"]]
+if len(unmatched):
+    print("\nUnmatched eligible intakes by year (check whether they cluster):")
+    print(unmatched["intake_time"].dt.year.value_counts().sort_index().to_string())
+
+# ----------------------------------------------------------------------
+header("4. LABEL: long_stay")
+df = matched[eligible & matched["valid_match"]].copy()
+df["los_days"] = (df["outcome_time"] - df["intake_time"]).dt.total_seconds() / 86400
+df["long_stay"] = (df["los_days"] > LONG_STAY_DAYS).astype(int)
+df["age_days"] = df["Age upon Intake"].map(age_to_days)
+df["intake_month"] = df["intake_time"].dt.month
+
+print(f"Final labeled rows: {len(df):,}")
+counts = df["long_stay"].value_counts().sort_index()
+print(f"long_stay = 0 (<= {LONG_STAY_DAYS} days): {counts.get(0, 0):,} "
+      f"({counts.get(0, 0) / len(df):.1%})")
+print(f"long_stay = 1 (>  {LONG_STAY_DAYS} days): {counts.get(1, 0):,} "
+      f"({counts.get(1, 0) / len(df):.1%})")
+
+plt.figure(figsize=(6, 4))
+bars = plt.bar([f"<= {LONG_STAY_DAYS} days (0)", f"> {LONG_STAY_DAYS} days (1)"],
+               [counts.get(0, 0), counts.get(1, 0)], color=["#7aa6c2", "#d98c5f"])
+for bar in bars:
+    plt.text(bar.get_x() + bar.get_width() / 2, bar.get_height(),
+             f"{int(bar.get_height()):,}\n({bar.get_height() / len(df):.1%})",
+             ha="center", va="bottom")
+plt.title("Distribution of long_stay (cats and dogs, Austin Animal Center)")
+plt.ylabel("Number of intakes")
+plt.margins(y=0.15)
+plt.tight_layout()
+os.makedirs(FIGURES_DIR, exist_ok=True)
+plt.savefig(PLOT_PATH, dpi=200)
+print(f"Saved plot: {PLOT_PATH}")
+
+# ----------------------------------------------------------------------
+header("5. POSSIBLE SURPRISES (pick the one your team finds most interesting)")
+print("Length of stay in days:")
+print(df["los_days"].describe(percentiles=[0.25, 0.5, 0.75, 0.9, 0.99]).round(1).to_string())
+print(f"Share leaving within 1 day: {(df['los_days'] < 1).mean():.1%}")
+print(f"Ages that could not be parsed: {df['age_days'].isna().sum():,}; "
+      f"negative ages: {(df['age_days'] < 0).sum():,}")
+print(f"Distinct breeds: {df['Breed'].nunique():,}; distinct colors: {df['Color'].nunique():,}")
+for col in ["Animal Type", "Intake Type", "Intake Condition", "outcome_type"]:
+    print(f"\nlong_stay rate by {col} (rate, count):")
+    table = df.groupby(col)["long_stay"].agg(["mean", "size"])
+    print(table.sort_values("size", ascending=False).head(10).round(3).to_string())
+print("\nNote: outcome_type is only known AFTER the stay. It is useful for "
+      "understanding the data but must NOT be used as a model input.")
+
+# ----------------------------------------------------------------------
+header("6. ONE ROW, EXPLAINED (random row)")
+show = ["Animal ID", "Animal Type", "Breed", "Color", "Sex upon Intake",
+        "Age upon Intake", "Intake Type", "Intake Condition", "intake_time",
+        "outcome_time", "outcome_type", "los_days", "long_stay"]
+print(df[show].sample(1, random_state=RANDOM_STATE).T.to_string())
+
+# ----------------------------------------------------------------------
+header("7. TRAIN/TEST SPLIT AND BASELINE")
+train, test = train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE,
+                               stratify=df["long_stay"])
+majority = int(train["long_stay"].mode()[0])
+pred = np.full(len(test), majority)
+y = test["long_stay"]
+print(f"Train rows: {len(train):,}; test rows: {len(test):,}")
+print(f"Majority class in training set: {majority}")
+print(f"Baseline accuracy          : {accuracy_score(y, pred):.3f}")
+print(f"Baseline balanced accuracy : {balanced_accuracy_score(y, pred):.3f}")
+print(f"Baseline recall (long_stay): {recall_score(y, pred, zero_division=0):.3f}")
+print(f"Baseline F1 (long_stay)    : {f1_score(y, pred, zero_division=0):.3f}")
+
+# ----------------------------------------------------------------------
+keep = ["Animal ID", "Animal Type", "Breed", "Color", "Sex upon Intake",
+        "Age upon Intake", "age_days", "Intake Type", "Intake Condition",
+        "intake_time", "intake_month", "outcome_time", "outcome_type",
+        "los_days", "long_stay"]
+os.makedirs(PROCESSED_DIR, exist_ok=True)
+df[keep].to_csv(CLEAN_PATH, index=False)
+print(f"\nSaved cleaned data for the team: {CLEAN_PATH}")
