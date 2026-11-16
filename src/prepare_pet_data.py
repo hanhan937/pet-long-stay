@@ -189,6 +189,31 @@ if len(unmatched):
 # ----------------------------------------------------------------------
 header("4. LABEL: long_stay")
 df = matched[eligible & matched["valid_match"]].copy()
+# Tie rule: if one outcome is shared by two intakes (its time equals the next intake time),
+# the outcome closes the EARLIER stay. Re-match the later intake to the first outcome
+# strictly after its intake time, as long as it is before that animal's next intake.
+order = df.sort_values(["Animal ID", "intake_time"])
+later_idx = order.index[order.duplicated(subset=["Animal ID", "outcome_time"], keep="first")]
+out_cols = [c for c in out_small.columns if c != "Animal ID"]
+
+later = df.loc[later_idx].drop(columns=out_cols).reset_index()
+rematched = pd.merge_asof(
+    later.sort_values("intake_time"),
+    out_small.sort_values("outcome_time"),
+    left_on="intake_time", right_on="outcome_time",
+    by="Animal ID", direction="forward", allow_exact_matches=False,
+).set_index("index")
+
+ok = rematched["outcome_time"].notna() & (
+    rematched["next_intake_time"].isna()
+    | (rematched["outcome_time"] <= rematched["next_intake_time"]))
+print(f"Later intakes sharing an outcome: {len(later_idx):,}; "
+      f"re-matched: {ok.sum():,}; dropped: {(~ok).sum():,}")
+
+keep_idx = rematched.index[ok]
+df.loc[keep_idx, out_cols] = rematched.loc[keep_idx, out_cols]
+df = df.drop(index=rematched.index[~ok])
+
 df["los_days"] = (df["outcome_time"] - df["intake_time"]).dt.total_seconds() / 86400
 df["long_stay"] = (df["los_days"] > LONG_STAY_DAYS).astype(int)
 df["age_days"] = df["Age upon Intake"].map(age_to_days)
