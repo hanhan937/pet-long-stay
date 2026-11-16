@@ -3,9 +3,8 @@ CS 6983 project proposal - grouped train/test split and the numbers for Section 
 
 What this script does:
   1. Loads the cleaned data written by prepare_pet_data.py.
-  2. Shows how many animals appear in both sets under the row-level split.
-  3. Splits 80/20 grouped by Animal ID, so repeat visits of one animal stay
-     in the same set, and scores the majority-class baseline on it.
+  2. Reads the saved grouped split and checks that animals never span both sets.
+  3. Scores the majority-class baseline on that saved split.
   4. Prints the long_stay rates by age group, intake condition and intake type
      that Section 4 uses as reasons for its predictions.
 
@@ -20,11 +19,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (accuracy_score, balanced_accuracy_score,
                              f1_score, recall_score)
-from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 
-RANDOM_STATE = 42
-TEST_SIZE = 0.2
-N_SPLITS = 5             # one fold of 5 = about 20% test
 CLEAN_PATH = os.path.join("data", "processed", "pets_long_stay_clean.csv")
 
 
@@ -46,6 +41,7 @@ def score_baseline(train, test):
 
 def id_overlap(train, test):
     shared = set(train["Animal ID"]) & set(test["Animal ID"])
+    assert not shared, "An Animal ID appears in both train and test."
     print(f"Animals in both sets: {len(shared):,}; "
           f"test rows from those animals: {test['Animal ID'].isin(shared).sum():,}")
 
@@ -56,24 +52,19 @@ df = pd.read_csv(CLEAN_PATH)
 print(f"Loaded {CLEAN_PATH}: {len(df):,} rows")
 
 # ----------------------------------------------------------------------
-header("1. ROW-LEVEL SPLIT (as in prepare_pet_data.py)")
-train, test = train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE,
-                               stratify=df["long_stay"])
-id_overlap(train, test)
-
-# ----------------------------------------------------------------------
-header("2. SPLIT GROUPED BY ANIMAL ID AND BASELINE")
-sgkf = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=RANDOM_STATE)
-train_idx, test_idx = next(sgkf.split(df, df["long_stay"], groups=df["Animal ID"]))
-train, test = df.iloc[train_idx], df.iloc[test_idx]
+header("1. SAVED SPLIT GROUPED BY ANIMAL ID AND BASELINE")
+if "split" not in df.columns:
+    sys.exit("The split column is missing. Run src/prepare_pet_data.py first.")
+assert df["split"].isin(["train", "test"]).all(), "Invalid or missing split assignment."
+train, test = df[df["split"] == "train"], df[df["split"] == "test"]
+assert len(train) and len(test), "The saved split must contain both train and test rows."
 id_overlap(train, test)
 score_baseline(train, test)
 
 # ----------------------------------------------------------------------
-header("3. LONG-STAY RATES USED IN SECTION 4")
-# Negative ages are data-entry errors and "0 years" only means under one year,
-# so both are left out of the age groups.
-ages = df[(df["age_days"] >= 0) & (df["Age upon Intake"] != "0 years")]
+header("2. LONG-STAY RATES USED IN SECTION 4")
+# Invalid and coarse ages were set to NaN during preparation.
+ages = df.dropna(subset=["age_days"])
 age_group = pd.cut(ages["age_days"], [-0.1, 60, 365.25, 7 * 365.25, np.inf],
                    labels=["under 2 months", "2-12 months", "1-7 years", "7+ years"])
 print("long_stay rate by age group (rate, count):")

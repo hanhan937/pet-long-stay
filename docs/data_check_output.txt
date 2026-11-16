@@ -2,8 +2,8 @@
 ======================================================================
 1. LOAD
 ======================================================================
-Intake file : data\raw\Austin_Animal_Center_Intakes_(10_01_2013_to_05_05_2025)_20261104.csv  -> 173,812 rows
-Outcome file: data\raw\Austin_Animal_Center_Outcomes_(10_01_2013_to_05_05_2025)_20261104.csv -> 173,775 rows
+Intake file : data/raw/intakes.csv  -> 173,812 rows
+Outcome file: data/raw/outcomes.csv -> 173,775 rows
 Intake columns : ['Animal ID', 'Name', 'DateTime', 'MonthYear', 'Found Location', 'Intake Type', 'Intake Condition', 'Animal Type', 'Sex upon Intake', 'Age upon Intake', 'Breed', 'Color']
 Outcome columns: ['Animal ID', 'Date of Birth', 'Name', 'DateTime', 'MonthYear', 'Outcome Type', 'Outcome Subtype', 'Animal Type', 'Sex upon Outcome', 'Age upon Outcome', 'Breed', 'Color']
 
@@ -42,93 +42,98 @@ Animals with more than one intake: 13,421 (9.2%); max intakes for one animal: 33
 ======================================================================
 Data ends: 2025-05-05 07:22:00. Intakes after 2025-04-05 are excluded, because a 30-day stay could not be observed yet.
 Eligible intakes: 163,016
-  matched to an outcome          : 161,934
-  no outcome at all              : 1,040
-  next outcome is after re-entry : 42
+Later intakes sharing an outcome: 4; re-matched: 4; dropped: 0
+  matched to an outcome          : 162,320 (99.6%)
+  no outcome after intake        : 664
+  next outcome is after re-entry : 32
+Reused outcomes: 0
 
 Unmatched eligible intakes by year (check whether they cluster):
 intake_time
 2013      2
 2014     49
-2015     64
-2016     54
-2017    114
-2018    110
-2019    106
-2020     27
-2021     15
-2022     19
-2023     28
-2024    145
-2025    349
+2015     12
+2016     11
+2017     33
+2018     20
+2019     22
+2020     22
+2021      7
+2022     12
+2023     20
+2024    139
+2025    347
 
 ======================================================================
 4. LABEL: long_stay
 ======================================================================
-Final labeled rows: 161,934
-long_stay = 0 (<= 30 days): 129,085 (79.7%)
-long_stay = 1 (>  30 days): 32,849 (20.3%)
-Saved plot: figures\target_distribution.png
+Negative ages set to NaN: 9
+"0 years" ages set to NaN: 1,159
+Missing Sex upon Intake values replaced with Unknown: 1
+Final labeled rows: 162,320
+long_stay = 0 (<= 30 days): 129,470 (79.8%)
+long_stay = 1 (>  30 days): 32,850 (20.2%)
+Saved plot: figures/target_distribution.png
 
 ======================================================================
 5. POSSIBLE SURPRISES (pick the one your team finds most interesting)
 ======================================================================
 Length of stay in days:
-count    161934.0
+count    162320.0
 mean         22.0
 std          49.4
 min           0.0
-25%           2.4
+25%           2.3
 50%           6.2
-75%          21.5
+75%          21.3
 90%          57.2
-99%         220.1
+99%         220.0
 max        1912.9
-Share leaving within 1 day: 16.2%
-Ages that could not be parsed: 0; negative ages: 9
-Distinct breeds: 2,754; distinct colors: 618
+Share leaving within 1 day: 16.4%
+Missing age_days after cleaning: 1,168; negative ages remaining: 0
+Distinct breeds: 2,755; distinct colors: 619
 
 long_stay rate by Animal Type (rate, count):
               mean   size
 Animal Type              
-Dog          0.161  93614
-Cat          0.260  68320
+Dog          0.161  93765
+Cat          0.259  68555
 
 long_stay rate by Intake Type (rate, count):
                      mean    size
 Intake Type                      
-Stray               0.200  116063
-Owner Surrender     0.230   34060
-Public Assist       0.129    9758
-Abandoned           0.277    1809
+Stray               0.200  116366
+Owner Surrender     0.229   34138
+Public Assist       0.129    9762
+Abandoned           0.277    1810
 Euthanasia Request  0.045     243
 Wildlife            0.000       1
 
 long_stay rate by Intake Condition (rate, count):
                    mean    size
 Intake Condition               
-Normal            0.197  139419
-Injured           0.244    9120
-Sick              0.189    5897
-Nursing           0.314    3718
-Neonatal          0.260    1831
+Normal            0.196  139667
+Injured           0.243    9158
+Sick              0.187    5945
+Nursing           0.311    3762
+Neonatal          0.260    1834
 Medical           0.281     570
-Aged              0.113     520
-Other             0.248     331
+Aged              0.113     521
+Other             0.245     335
 Pregnant          0.252     155
 Feral             0.120     142
 
 long_stay rate by outcome_type (rate, count):
                   mean   size
 outcome_type                 
-Adoption         0.347  82426
-Transfer         0.073  46488
-Return to Owner  0.007  25375
-Euthanasia       0.079   4664
-Died             0.111   1362
+Adoption         0.347  82429
+Transfer         0.072  46791
+Return to Owner  0.007  25407
+Euthanasia       0.079   4690
+Died             0.110   1376
 Rto-Adopt        0.117   1234
-Disposal         0.024    252
-Missing          0.619     84
+Disposal         0.023    259
+Missing          0.612     85
 Relocate         0.000      7
 Stolen           0.200      5
 
@@ -137,29 +142,30 @@ Note: outcome_type is only known AFTER the stay. It is useful for understanding 
 ======================================================================
 6. ONE ROW, EXPLAINED (random row)
 ======================================================================
-                                   33800
-Animal ID                        A711250
+                                   80938
+Animal ID                        A776659
 Animal Type                          Cat
 Breed             Domestic Shorthair Mix
-Color                       Orange Tabby
+Color                        Brown Tabby
 Sex upon Intake              Intact Male
-Age upon Intake                  3 weeks
+Age upon Intake                  1 month
 Intake Type                        Stray
-Intake Condition                    Sick
-intake_time          2015-09-04 12:23:00
-outcome_time         2016-01-13 17:38:00
+Intake Condition                  Normal
+intake_time          2018-07-17 11:26:00
+outcome_time         2018-10-09 11:31:00
 outcome_type                    Adoption
-los_days                       131.21875
+los_days                       84.003472
 long_stay                              1
 
 ======================================================================
-7. TRAIN/TEST SPLIT AND BASELINE
+7. TRAIN/TEST SPLIT GROUPED BY ANIMAL ID AND BASELINE
 ======================================================================
-Train rows: 129,547; test rows: 32,387
+Animals in both sets: 0; test rows from those animals: 0
+Train rows: 129,856; test rows: 32,464
 Majority class in training set: 0
-Baseline accuracy          : 0.797
+Baseline accuracy          : 0.798
 Baseline balanced accuracy : 0.500
 Baseline recall (long_stay): 0.000
 Baseline F1 (long_stay)    : 0.000
 
-Saved cleaned data for the team: data\processed\pets_long_stay_clean.csv
+Saved cleaned data for the team: data/processed/pets_long_stay_clean.csv
