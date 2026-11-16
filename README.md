@@ -94,14 +94,35 @@ animal and weekly batch ranking, input fields, risk levels, error handling):
 uv run streamlit run app/app.py
 ```
 
-The app is currently a placeholder. It has the input form but is not connected yet;
-the model side is ready in `src/predict.py` (see `docs/model_interface.md`).
+The layout follows the proposal Section 5 sketch:
+
+- **Predict**: intake form on the left. On the right: the prediction card (risk % and
+  Low/Medium/High), top factors, and similar past animals (same type, age group, intake type
+  and condition: median stay and share staying more than 30 days).
+- **Explore**: filters for animal type, age group and intake type; key facts; long-stay rate
+  by group; length-of-stay histogram with the 30-day threshold.
+
+**No model is connected yet.** The risk %, risk level and top factors are placeholders.
+"Similar past animals" and the Explore screen show real historical statistics.
+
+The app reads only `app/app_metadata.json`, which is committed, so it runs on a fresh clone
+without the data. The file holds only counts and summary statistics, no individual records.
+Rebuild it whenever the cleaned data changes:
+
+```bash
+uv run python src/build_app_metadata.py
+```
+
+The dropdown lists are **temporary**: rare breeds, colors and intake conditions are grouped
+as "Other" (the thresholds are at the top of `src/build_app_metadata.py`). They must be
+replaced by the model's categories once the shared feature code is agreed on. The metadata
+is marked as a draft until data cleaning is final.
 
 ## Folder structure
 
 ```
 .
-├── app/                 Streamlit app (app.py)
+├── app/                 Streamlit app (app.py) and its data file (app_metadata.json)
 ├── data/
 │   ├── raw/             downloaded CSVs (git-ignored)
 │   └── processed/       cleaned data produced by the script (git-ignored)
@@ -109,7 +130,8 @@ the model side is ready in `src/predict.py` (see `docs/model_interface.md`).
 ├── figures/             plots for the proposal and report
 ├── notebooks/           exploratory notebooks
 ├── models/              trained model + similar-animal statistics (from train_model.py)
-├── src/                 data, crowding, features, training and prediction scripts
+├── src/                 data, crowding, features, training and prediction scripts,
+│                        app metadata (build_app_metadata.py)
 ├── pyproject.toml       project dependencies (from the course environment)
 └── uv.lock              pinned versions
 ```
