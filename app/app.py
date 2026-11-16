@@ -19,11 +19,16 @@ shared feature code (src/features.py) and the saved model format.
 """
 
 import json
+import sys
 from pathlib import Path
 
-import altair as alt
-import pandas as pd
 import streamlit as st
+
+# altair and pandas take ~3 s to import on a cold start, and nothing can be drawn while
+# a module-level import runs. They are only needed for charts, so they are imported inside
+# the chart functions, and preloaded at the very END of the script (see the bottom of this
+# file): by then the page has already been sent to the browser, so the form appears first
+# and the import finishes while the user fills it in.
 
 META_PATH = Path(__file__).resolve().parent / "app_metadata.json"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -45,7 +50,7 @@ st.set_page_config(page_title="Shelter Long-Stay Risk", page_icon="🐾", layout
 
 # ----------------------------------------------------------------------
 # Data helpers
-@st.cache_data
+@st.cache_resource      # read-only: shared across sessions, not copied on every rerun
 def load_metadata(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -225,6 +230,7 @@ def explore_page():
         st.markdown("**Long-stay rate by group**")
         dim = st.selectbox("Group by", list(s["by_group"]), label_visibility="collapsed",
                            key="ex_dim")
+        import pandas as pd
         rows = pd.DataFrame(s["by_group"][dim])
         if rows.empty:
             st.info(f"No group in this selection has {meta['settings']['min_group_n']} or "
@@ -260,6 +266,9 @@ def explore_page():
 
 
 def group_rate_chart(rows, dim, s, days_limit):
+    import altair as alt
+    import pandas as pd
+
     rows["rate_pct"] = rows["long_stay_rate"] * 100
     if dim == "Intake month":
         rows["label"] = rows["value"].map(lambda m: MONTHS[int(m) - 1][:3])
@@ -291,6 +300,9 @@ def group_rate_chart(rows, dim, s, days_limit):
 
 
 def survival_chart(curves, days_limit, height):
+    import altair as alt
+    import pandas as pd
+
     """Lines of 'share still in the shelter' vs day, with a hover crosshair."""
     frames = []
     for label, values, _ in curves:
@@ -334,6 +346,9 @@ def survival_chart(curves, days_limit, height):
 
 
 def seasonal_heatmap(rows_by_age, days_limit):
+    import altair as alt
+    import pandas as pd
+
     records = [{"age": age, "month": MONTH_ABBR[int(r["value"]) - 1], "rate_pct":
                 r["long_stay_rate"] * 100, "n": r["n"]}
                for age, rows in rows_by_age.items() for r in rows]
@@ -361,6 +376,9 @@ def seasonal_heatmap(rows_by_age, days_limit):
 
 
 def trend_chart(by_year, partial_years, days_limit):
+    import altair as alt
+    import pandas as pd
+
     data = pd.DataFrame([r for r in by_year if r["year"] not in partial_years])
     if len(data) < 2:
         st.info("Not enough complete years in this selection.")
@@ -394,6 +412,9 @@ def trend_chart(by_year, partial_years, days_limit):
 
 
 def length_of_stay_chart(s, days_limit):
+    import altair as alt
+    import pandas as pd
+
     st.markdown("**Length-of-stay distribution (days)**")
     step, top = meta["settings"]["hist_step_days"], meta["settings"]["hist_max_days"]
     counts = s["histogram"]["counts"]
@@ -457,3 +478,9 @@ st.caption(
     f"App data built {v['generated_at']} - **{v['status']}**. "
     "Historical statistics and model estimates do not replace the judgment of shelter staff."
 )
+
+# Preload the chart libraries after the page has been drawn (first run only; afterwards
+# they are already in sys.modules and this is a no-op).
+if "altair" not in sys.modules:
+    import altair  # noqa: F401
+    import pandas  # noqa: F401
