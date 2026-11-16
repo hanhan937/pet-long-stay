@@ -6,7 +6,8 @@ Run from the repo root:
 Two screens:
   - Predict: intake form on the left; prediction card, top factors and similar
     past animals on the right.
-  - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram.
+  - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram,
+    "still in the shelter" curve, seasonal heatmap and the trend by intake year.
 
 The app reads only app/app_metadata.json (built by src/build_app_metadata.py),
 never the data CSVs, so it runs on a fresh clone.
@@ -34,7 +35,10 @@ ALL = "All"
 
 # Chart colors (single series -> one hue; text stays in ink colors).
 SERIES = "#2a78d6"
-REFERENCE = "#52514e"
+REFERENCE = "#52514e"          # reference lines and the "all animals" comparison curve
+SEQUENTIAL = ["#cde2fb", "#104281"]   # one hue, light -> dark (heatmap)
+ANIMAL_ICON = {"Dog": "🐶", "Cat": "🐱"}
+MONTH_ABBR = [m[:3] for m in MONTHS]
 
 st.set_page_config(page_title="Shelter Long-Stay Risk", page_icon="🐾", layout="wide")
 
@@ -89,8 +93,9 @@ def predict_page():
 
     with left:
         with st.container(border=True):
-            st.markdown("**Intake information**")
+            heading = st.empty()
             animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
+            heading.markdown(f"**{ANIMAL_ICON.get(animal_type, '🐾')} Intake information**")
             c1, c2 = st.columns([1, 1])
             st.session_state.setdefault("in_unit", "years")
             with c2:
@@ -121,6 +126,8 @@ def predict_page():
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
+        st.toast(f"Results updated for a {age_value} {age_unit} old "
+                 f"{animal_type.lower()}.", icon=ANIMAL_ICON.get(animal_type, "🐾"))
     shown = st.session_state.get("predicted_inputs")
 
     with right:
@@ -166,6 +173,18 @@ def predict_page():
                         st.caption("Fewer than "
                                    f"{meta['settings']['min_group_n']} past intakes matched "
                                    "all four traits, so a broader group is shown.")
+
+        if shown is not None and stats is not None:
+            t = shown["animal_type"]
+            with st.container(border=True):
+                st.markdown(f"**{ANIMAL_ICON.get(t, '🐾')} How long similar animals stayed**")
+                curves = [("Similar animals", stats["survival"], SERIES)]
+                everyone = meta["similar"]["type"].get(t)
+                if everyone and everyone is not stats:
+                    curves.append((f"All {t.lower()}s", everyone["survival"], REFERENCE))
+                st.caption(f"Share of past intakes still in the shelter after each day. "
+                           f"Dashed line: day {days_limit}. Hover to read any day.")
+                survival_chart(curves, days_limit, height=300)
 
         st.markdown("**Flow of one session**")
         steps = ["1. Enter intake info", "2. Click Predict",
@@ -216,6 +235,29 @@ def explore_page():
     with c2, st.container(border=True):
         length_of_stay_chart(s, days_limit)
 
+    c3, c4 = st.columns(2, gap="large")
+    with c3, st.container(border=True):
+        st.markdown("**Still in the shelter after X days**")
+        st.caption(f"Share of this selection still in the shelter after each day. "
+                   f"Dashed line: day {days_limit}. Hover to read any day.")
+        survival_chart([("This selection", s["survival"], SERIES)], days_limit, height=300)
+    with c4, st.container(border=True):
+        st.markdown("**Seasons: long-stay rate by intake month**")
+        st.caption(f"Rows are age groups, so the age filter does not apply here. "
+                   f"Darker = more animals staying > {days_limit} days. Blank cells have "
+                   f"fewer than {meta['settings']['min_group_n']} intakes.")
+        seasonal_heatmap(meta["seasonal"][f"{t}|{i}"], days_limit)
+
+    with st.container(border=True):
+        st.markdown("**Long-stay rate by year of intake**")
+        partial = meta["settings"]["partial_years"]
+        st.caption(
+            f"Share of intakes staying > {days_limit} days, by intake year. "
+            f"Years with incomplete data ({', '.join(map(str, partial))}) are left out. "
+            "Recent years can read slightly low: animals still in the shelter when the data "
+            "ends have no outcome yet and are not counted.")
+        trend_chart(s["by_year"], partial, days_limit)
+
 
 def group_rate_chart(rows, dim, s, days_limit):
     rows["rate_pct"] = rows["long_stay_rate"] * 100
@@ -245,6 +287,109 @@ def group_rate_chart(rows, dim, s, days_limit):
     with st.expander("Show as table"):
         st.dataframe(rows[["label", "rate_pct", "n"]].rename(columns={
             "label": dim, "rate_pct": "Long-stay rate (%)", "n": "Intakes"}).round(1),
+            hide_index=True, width="stretch")
+
+
+def survival_chart(curves, days_limit, height):
+    """Lines of 'share still in the shelter' vs day, with a hover crosshair."""
+    frames = []
+    for label, values, _ in curves:
+        frames.append(pd.DataFrame({"day": range(len(values)), "pct": [v * 100 for v in values],
+                                    "series": label}))
+    data = pd.concat(frames)
+    labels = [c[0] for c in curves]
+    color = alt.Color("series:N", scale=alt.Scale(domain=labels, range=[c[2] for c in curves]),
+                      legend=alt.Legend(orient="bottom", title=None) if len(curves) > 1 else None)
+    hover = alt.selection_point(fields=["day"], nearest=True, on="pointerover", empty=False,
+                                clear="pointerout")
+    base = alt.Chart(data).encode(
+        x=alt.X("day:Q", title="Days since intake",
+                axis=alt.Axis(values=list(range(0, len(curves[0][1]), 10)))),
+        y=alt.Y("pct:Q", title="% still in shelter", scale=alt.Scale(domain=[0, 100])),
+        color=color)
+    lines = base.mark_line(strokeWidth=2)
+    hit = base.mark_point(size=150, opacity=0).add_params(hover)    # bigger hover target
+    dots = base.mark_point(size=60, filled=True).encode(
+        opacity=alt.condition(hover, alt.value(1), alt.value(0)),
+        tooltip=[alt.Tooltip("series:N", title=" "), alt.Tooltip("day:Q", title="Day"),
+                 alt.Tooltip("pct:Q", title="% still in shelter", format=".1f")])
+    cross = alt.Chart(data).mark_rule(color=REFERENCE, strokeWidth=1).encode(
+        x="day:Q").transform_filter(hover)
+    threshold = alt.Chart(pd.DataFrame({"x": [days_limit]})).mark_rule(
+        color=REFERENCE, strokeDash=[4, 4], strokeWidth=1.5).encode(x="x:Q")
+    # Direct label: the value at the threshold day for the first (main) series.
+    at_limit = curves[0][1][days_limit] * 100
+    label = pd.DataFrame({"x": [days_limit], "y": [min(at_limit + 25, 92)], "y0": [at_limit],
+                          "t": [f"{at_limit:.0f}% still there on day {days_limit}"]})
+    marker = alt.Chart(label).mark_point(filled=True, size=60, color=curves[0][2]).encode(
+        x="x:Q", y="y0:Q")
+    note = alt.Chart(label).mark_text(align="left", dx=6, color="#0b0b0b", fontSize=12,
+                                      fontWeight="bold").encode(x="x:Q", y="y:Q", text="t:N")
+    st.altair_chart((lines + threshold + cross + hit + dots + marker + note).properties(
+        height=height),
+                    width="stretch")
+    with st.expander("Show as table"):
+        wide = data[data["day"] % 5 == 0].pivot(index="day", columns="series", values="pct")
+        st.dataframe(wide[labels].round(1).reset_index(), hide_index=True, width="stretch")
+
+
+def seasonal_heatmap(rows_by_age, days_limit):
+    records = [{"age": age, "month": MONTH_ABBR[int(r["value"]) - 1], "rate_pct":
+                r["long_stay_rate"] * 100, "n": r["n"]}
+               for age, rows in rows_by_age.items() for r in rows]
+    if not records:
+        st.info("Not enough intakes in this selection.")
+        return
+    data = pd.DataFrame(records)
+    order = list(rows_by_age)
+    chart = alt.Chart(data).mark_rect(stroke="#ffffff", strokeWidth=2, cornerRadius=3).encode(
+        x=alt.X("month:N", sort=MONTH_ABBR, title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("age:N", sort=order, title=None, axis=alt.Axis(labelLimit=160)),
+        color=alt.Color("rate_pct:Q", title=f"% > {days_limit} days",
+                        scale=alt.Scale(range=SEQUENTIAL, domainMin=0),
+                        legend=alt.Legend(orient="bottom", gradientLength=220)),
+        tooltip=[alt.Tooltip("age:N", title="Age group"), alt.Tooltip("month:N", title="Month"),
+                 alt.Tooltip("rate_pct:Q", title="Long-stay rate (%)", format=".1f"),
+                 alt.Tooltip("n:Q", title="Intakes", format=",")],
+    )
+    st.altair_chart(chart.properties(height=300), width="stretch")
+    with st.expander("Show as table"):
+        wide = data.pivot(index="age", columns="month", values="rate_pct")
+        wide = wide.reindex(index=[a for a in order if a in wide.index],
+                            columns=[m for m in MONTH_ABBR if m in wide.columns])
+        st.dataframe(wide.round(1), width="stretch")
+
+
+def trend_chart(by_year, partial_years, days_limit):
+    data = pd.DataFrame([r for r in by_year if r["year"] not in partial_years])
+    if len(data) < 2:
+        st.info("Not enough complete years in this selection.")
+        return
+    data["rate_pct"] = data["long_stay_rate"] * 100
+    data["year_str"] = data["year"].astype(str)
+    hover = alt.selection_point(fields=["year"], nearest=True, on="pointerover", empty=False,
+                                clear="pointerout")
+    base = alt.Chart(data).encode(
+        x=alt.X("year:O", title="Year of intake", axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("rate_pct:Q", title=f"% staying > {days_limit} days",
+                scale=alt.Scale(zero=True)))
+    line = base.mark_line(color=SERIES, strokeWidth=2)
+    points = base.mark_point(color=SERIES, filled=True, size=70).add_params(hover).encode(
+        size=alt.condition(hover, alt.value(140), alt.value(70)),
+        tooltip=[alt.Tooltip("year_str:N", title="Year"),
+                 alt.Tooltip("rate_pct:Q", title="Long-stay rate (%)", format=".1f"),
+                 alt.Tooltip("n:Q", title="Intakes", format=",")])
+    layers = [line, points]
+    if 2020 in set(data["year"]):
+        mark = pd.DataFrame({"year": [2020], "label": ["2020: COVID-19, intakes fell sharply"]})
+        layers.append(alt.Chart(mark).mark_rule(color=REFERENCE, strokeDash=[4, 4]).encode(
+            x="year:O"))
+        layers.append(alt.Chart(mark).mark_text(align="left", dx=6, y=8, color="#52514e",
+                                                fontSize=11).encode(x="year:O", text="label:N"))
+    st.altair_chart(alt.layer(*layers).properties(height=260), width="stretch")
+    with st.expander("Show as table"):
+        st.dataframe(data[["year_str", "rate_pct", "n"]].rename(columns={
+            "year_str": "Year", "rate_pct": "Long-stay rate (%)", "n": "Intakes"}).round(1),
             hide_index=True, width="stretch")
 
 

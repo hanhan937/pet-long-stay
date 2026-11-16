@@ -98,9 +98,16 @@ The layout follows the proposal Section 5 sketch:
 
 - **Predict**: intake form on the left. On the right: the prediction card (risk % and
   Low/Medium/High), top factors, and similar past animals (same type, age group, intake type
-  and condition: median stay and share staying more than 30 days).
+  and condition: median stay and share staying more than 30 days), plus a "how long similar
+  animals stayed" curve compared with all cats or dogs.
 - **Explore**: filters for animal type, age group and intake type; key facts; long-stay rate
-  by group; length-of-stay histogram with the 30-day threshold.
+  by group; length-of-stay histogram with the 30-day threshold; a "still in the shelter after
+  X days" curve; a seasonal heatmap (intake month x age group); and the long-stay rate by intake
+  year (incomplete years left out).
+
+The "still in the shelter" curves only include animals that have left, because intakes without
+an outcome are not in the cleaned data. So they are not censoring-adjusted (Kaplan-Meier)
+estimates. The theme accent color is set in `.streamlit/config.toml`.
 
 **No model is connected yet.** The risk %, risk level and top factors are placeholders.
 "Similar past animals" and the Explore screen show real historical statistics.

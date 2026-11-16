@@ -54,6 +54,11 @@ AGE_LABELS = ["under 2 months", "2-12 months", "1-7 years", "7+ years"]
 HIST_STEP, HIST_MAX = 5, 120
 HIST_EDGES = list(range(0, HIST_MAX + HIST_STEP, HIST_STEP))
 
+# "Still in the shelter" curve: share of intakes with los_days > d, for d = 0..SURV_MAX.
+# Only intakes with an observed outcome are in the cleaned data, so this is the curve
+# among animals that left (not a censoring-adjusted Kaplan-Meier estimate).
+SURV_MAX = 120
+
 ALL = "All"
 GROUP_DIMS = {                       # Explore "long-stay rate by group" options
     "Intake type": "Intake Type",
@@ -101,6 +106,22 @@ def histogram(g):
     return {"counts": [int(c) for c in counts[:-1]], "over_max": int(counts[-1])}
 
 
+def survival(g):
+    """Share of intakes still in the shelter after d days, d = 0..SURV_MAX."""
+    los = np.sort(g["los_days"].to_numpy())
+    left_by = np.searchsorted(los, np.arange(SURV_MAX + 1), side="right")  # los <= d
+    return [round(float(x), 4) for x in 1 - left_by / len(los)]
+
+
+def rates_by_year(g):
+    rows = []
+    for year, sub in g.groupby("intake_year"):
+        if len(sub) >= MIN_GROUP_N:
+            rows.append({"year": int(year), "n": int(len(sub)),
+                         "long_stay_rate": round(float(sub["long_stay"].mean()), 4)})
+    return rows
+
+
 def rates_by(g, col):
     rows = []
     for value, sub in g.groupby(col, observed=True):
@@ -115,6 +136,7 @@ def keyed(g, cols):
     for key, sub in g.groupby(cols, observed=True):
         s = summary(sub)
         if s:
+            s["survival"] = survival(sub)
             out["|".join(str(k) for k in (key if isinstance(key, tuple) else (key,)))] = s
     return out
 
@@ -131,6 +153,10 @@ if mismatch.any():
     sys.exit(f"Age conversion differs from age_days in {mismatch.sum():,} rows; "
              "update UNIT_DAYS to match src/prepare_pet_data.py.")
 print("Age conversion matches age_days in the cleaned data.")
+
+df["intake_year"] = df["intake_time"].dt.year
+months_per_year = df.groupby("intake_year")["intake_month"].nunique()
+partial_years = [int(y) for y, m in months_per_year.items() if m < 12]
 
 valid_age = (df["age_days"] >= 0) & (df["Age upon Intake"] != "0 years")
 df["age_group"] = pd.cut(df["age_days"].where(valid_age), AGE_BINS, labels=AGE_LABELS)
@@ -176,8 +202,30 @@ for t in [ALL] + animal_types:
             if s is None:
                 continue
             s["histogram"] = histogram(g)
+            s["survival"] = survival(g)
+            s["by_year"] = rates_by_year(g)
             s["by_group"] = {label: rates_by(g, col) for label, col in GROUP_DIMS.items()}
             explore[f"{t}|{a}|{i}"] = s
+
+# Seasonal heatmap: long-stay rate by intake month (columns) x age group (rows), for each
+# animal type x intake type filter. The age-group filter does not apply here (rows are ages).
+seasonal = {}
+for t in [ALL] + animal_types:
+    for i in [ALL] + intake_types:
+        g = df
+        if t != ALL:
+            g = g[g["Animal Type"] == t]
+        if i != ALL:
+            g = g[g["Intake Type"] == i]
+        rows = {"All ages": g}
+        rows.update({a: g[g["age_group"] == a] for a in AGE_LABELS})
+        seasonal[f"{t}|{i}"] = {label: rates_by(sub, "intake_month")
+                                for label, sub in rows.items()}
+
+# Consistency check: the survival curve at day 30 must equal the long-stay rate.
+s_all = explore[f"{ALL}|{ALL}|{ALL}"]
+assert abs(s_all["survival"][LONG_STAY_DAYS] - s_all["long_stay_rate"]) < 1e-3, \
+    "survival curve and long_stay disagree"
 
 meta = {
     "version": {
@@ -194,6 +242,8 @@ meta = {
                                 "condition_min_n": CONDITION_MIN_N},
         "hist_step_days": HIST_STEP,
         "hist_max_days": HIST_MAX,
+        "survival_max_days": SURV_MAX,
+        "partial_years": partial_years,
     },
     "age": {
         "unit_days": UNIT_DAYS,
@@ -203,6 +253,7 @@ meta = {
     "dropdowns": dropdowns,
     "similar": similar,
     "explore": explore,
+    "seasonal": seasonal,
 }
 
 os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
@@ -214,3 +265,4 @@ for col, v in dropdowns.items():
     print(f"  dropdown {col}: {sizes}")
 print("  similar groups:", {k: len(v) for k, v in similar.items()})
 print(f"  explore filter combinations: {len(explore)}")
+print(f"  seasonal heatmaps: {len(seasonal)}; partial years: {partial_years}")

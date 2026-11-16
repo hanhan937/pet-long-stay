@@ -1,0 +1,10 @@
+# Streamlit settings for the app (read when running from the repo root:
+#   uv run streamlit run app/app.py)
+
+[theme]
+# Blue accent for buttons, toggles and focus states, matching the chart color.
+# Only the accent is set, so Streamlit's light and dark modes both keep working.
+primaryColor = "#2a78d6"
+
+[browser]
+gatherUsageStats = false
