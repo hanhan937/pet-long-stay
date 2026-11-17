@@ -40,4 +40,4 @@ Owner Surrender     0.229   34138
 Public Assist       0.129    9762
 Abandoned           0.277    1810
 Euthanasia Request  0.045     243
-Wildlife            0.000       1
+Other               0.000       1
