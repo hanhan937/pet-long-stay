@@ -16,8 +16,7 @@ app shows. It contains only counts and summary statistics, never individual reco
     group x intake type): key facts, long-stay rate by group, and a
     length-of-stay histogram.
 
-Data cleaning is not final yet, so the output is marked as a draft. Rerun after
-any change to the cleaned data:
+Rerun after any change to the cleaned data:
     uv run python src/prepare_pet_data.py
     uv run python src/build_app_metadata.py
 """
@@ -32,7 +31,7 @@ import pandas as pd
 
 CLEAN_PATH = os.path.join("data", "processed", "pets_long_stay_clean.csv")
 OUT_PATH = os.path.join("app", "app_metadata.json")
-DATA_STATUS = "draft - data cleaning not final"
+DATA_STATUS = "final cleaned data (PR #2)"
 
 LONG_STAY_DAYS = 30
 MIN_GROUP_N = 20          # statistics are shown only for groups with at least this many intakes
@@ -147,7 +146,9 @@ if not os.path.exists(CLEAN_PATH):
 df = pd.read_csv(CLEAN_PATH, parse_dates=["intake_time"])
 print(f"Loaded {CLEAN_PATH}: {len(df):,} rows")
 
+# Same rule as src/prepare_pet_data.py: negative ages and "0 years" are missing (NaN).
 recomputed = df["Age upon Intake"].map(age_to_days)
+recomputed = recomputed.where((recomputed >= 0) & (df["Age upon Intake"] != "0 years"))
 mismatch = ~np.isclose(recomputed, df["age_days"], equal_nan=True)
 if mismatch.any():
     sys.exit(f"Age conversion differs from age_days in {mismatch.sum():,} rows; "
@@ -158,8 +159,8 @@ df["intake_year"] = df["intake_time"].dt.year
 months_per_year = df.groupby("intake_year")["intake_month"].nunique()
 partial_years = [int(y) for y, m in months_per_year.items() if m < 12]
 
-valid_age = (df["age_days"] >= 0) & (df["Age upon Intake"] != "0 years")
-df["age_group"] = pd.cut(df["age_days"].where(valid_age), AGE_BINS, labels=AGE_LABELS)
+# Rows with a missing age get no age group; they still count under "All" ages.
+df["age_group"] = pd.cut(df["age_days"], AGE_BINS, labels=AGE_LABELS)
 conditions = frequent(df["Intake Condition"], CONDITION_MIN_N)
 df["condition_simple"] = df["Intake Condition"].where(
     df["Intake Condition"].isin(conditions), OTHER_CONDITION)

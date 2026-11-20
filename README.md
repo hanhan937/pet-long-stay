@@ -122,8 +122,9 @@ uv run python src/build_app_metadata.py
 
 The dropdown lists are **temporary**: rare breeds, colors and intake conditions are grouped
 as "Other" (the thresholds are at the top of `src/build_app_metadata.py`). They must be
-replaced by the model's categories once the shared feature code is agreed on. The metadata
-is marked as a draft until data cleaning is final.
+replaced by the model's categories once the shared feature code is agreed on. Intakes with a
+missing age (negative ages and "0 years") have no age group, so they appear only under
+"All" ages.
 
 ## Folder structure
 
