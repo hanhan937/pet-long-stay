@@ -79,10 +79,12 @@ After the data script:
 ```bash
 uv run python src/crowding.py      # shelter crowding at each intake
 uv run python src/train_model.py   # tune, evaluate both splits, save the model
+uv run python src/model_checks.py  # model vs features, combining, importance, groups
 ```
 
 The trained model is committed in `models/` so the app can use it without retraining.
-Results and limitations: `docs/model_results.md`. How the app calls the model (single
+Results and limitations: `docs/model_results.md`; report-ready draft of the modeling
+sections: `docs/report_modeling.md`. How the app calls the model (single
 animal and weekly batch ranking, input fields, risk levels, error handling):
 `docs/model_interface.md`. Tests: `uv run pytest -q`.
 
