@@ -72,13 +72,30 @@ scores the majority-class baseline on that split, and prints the long-stay rates
 intake condition and intake type used in proposal Section 4. The output of the latest run is
 saved in `docs/grouped_baseline_output.txt`.
 
+## Model
+
+After the data script:
+
+```bash
+uv run python src/crowding.py      # shelter crowding at each intake
+uv run python src/train_model.py   # tune, evaluate both splits, save the model
+uv run python src/model_checks.py  # model vs features, combining, importance, groups
+```
+
+The trained model is committed in `models/` so the app can use it without retraining.
+Results and limitations: `docs/model_results.md`; report-ready draft of the modeling
+sections: `docs/report_modeling.md`. How the app calls the model (single
+animal and weekly batch ranking, input fields, risk levels, error handling):
+`docs/model_interface.md`. Tests: `uv run pytest -q`.
+
 ## Run the app
 
 ```bash
 uv run streamlit run app/app.py
 ```
 
-The app is currently a placeholder. It has the input form but no model yet.
+The app is currently a placeholder. It has the input form but is not connected yet;
+the model side is ready in `src/predict.py` (see `docs/model_interface.md`).
 
 ## Folder structure
 
@@ -91,7 +108,8 @@ The app is currently a placeholder. It has the input form but no model yet.
 ├── docs/                proposal, notes, script output
 ├── figures/             plots for the proposal and report
 ├── notebooks/           exploratory notebooks
-├── src/                 Python scripts (prepare_pet_data.py, grouped_baseline.py)
+├── models/              trained model + similar-animal statistics (from train_model.py)
+├── src/                 data, crowding, features, training and prediction scripts
 ├── pyproject.toml       project dependencies (from the course environment)
 └── uv.lock              pinned versions
 ```

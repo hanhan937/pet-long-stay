@@ -1,0 +1,69 @@
+Rows: 162,320; long-stay rate 20.2%
+Obvious cases (age < 60 days, unknown age, or non-Normal condition): 33.6% of rows
+
+== Tuning on grouped-split training rows (3-fold CV grouped by Animal ID)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 15, 'min_samples_leaf': 20, 'max_iter': 400} -> CV ROC AUC 0.7945 (sd 0.0026)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 15, 'min_samples_leaf': 200, 'max_iter': 400} -> CV ROC AUC 0.7936 (sd 0.0025)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 63, 'min_samples_leaf': 20, 'max_iter': 400} -> CV ROC AUC 0.8076 (sd 0.0022)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 63, 'min_samples_leaf': 200, 'max_iter': 400} -> CV ROC AUC 0.8029 (sd 0.0018)
+  {'learning_rate': 0.1, 'max_leaf_nodes': 15, 'min_samples_leaf': 20, 'max_iter': 200} -> CV ROC AUC 0.7942 (sd 0.0030)
+  {'learning_rate': 0.1, 'max_leaf_nodes': 15, 'min_samples_leaf': 200, 'max_iter': 200} -> CV ROC AUC 0.7931 (sd 0.0030)
+  {'learning_rate': 0.1, 'max_leaf_nodes': 63, 'min_samples_leaf': 20, 'max_iter': 200} -> CV ROC AUC 0.8074 (sd 0.0026)
+  {'learning_rate': 0.1, 'max_leaf_nodes': 63, 'min_samples_leaf': 200, 'max_iter': 200} -> CV ROC AUC 0.8013 (sd 0.0025)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 127, 'min_samples_leaf': 20, 'max_iter': 400} -> CV ROC AUC 0.8141 (sd 0.0020)
+  {'learning_rate': 0.05, 'max_leaf_nodes': 127, 'min_samples_leaf': 50, 'max_iter': 400} -> CV ROC AUC 0.8124 (sd 0.0022)
+Chosen: {'learning_rate': 0.05, 'max_leaf_nodes': 127, 'min_samples_leaf': 20, 'max_iter': 400}
+
+== grouped split (split)
+train 129,856 (20.2% long), test 32,464 (20.2% long)
+  Majority class                     BA 0.500  recall 0.000  precision 0.000  F1 0.000  ROC AUC 0.500  PR AUC 0.202  (n=32,464, long=20.2%, thr=0.500)
+  LogReg Model B (team baseline)     BA 0.664  recall 0.650  precision 0.339  F1 0.445  ROC AUC 0.724  PR AUC 0.371  (n=32,464, long=20.2%, thr=0.500)
+  Staff rule (flag obvious cases)    BA 0.605  recall 0.507  precision 0.303  F1 0.379  ROC AUC 0.605  PR AUC 0.253  (n=32,464, long=20.2%, thr=0.500)
+  Gradient boosting, no crowding     BA 0.717  recall 0.764  precision 0.370  F1 0.498  ROC AUC 0.790  PR AUC 0.505  (n=32,464, long=20.2%, thr=0.185)
+  Gradient boosting + crowding       BA 0.740  recall 0.754  precision 0.410  F1 0.532  ROC AUC 0.822  PR AUC 0.581  (n=32,464, long=20.2%, thr=0.204)
+  AUC gain vs LogReg, 95% CI (animal bootstrap): [0.09306959674424464, 0.10325822362354482]
+  thresholds (from training OOF): {'Gradient boosting, no crowding': {'flag': 0.18503791743303885, 'high': 0.37985111120052917, 'oof_ece': 0.012012912776540728, 'oof_brier': 0.13213049978953467}, 'Gradient boosting + crowding': {'flag': 0.20441398431048272, 'high': 0.3186011735582119, 'oof_ece': 0.009565938798934389, 'oof_brier': 0.1232097371673853}}
+  calibration on test: {'mean_predicted': 0.2004282687368397, 'observed_rate': 0.20237801872843766, 'ece': 0.011043231376427914, 'brier': 0.12091421743016587}
+  subgroup non_obvious:
+    LogReg Model B (team baseline)     BA 0.627  recall 0.438  precision 0.296  F1 0.353  ROC AUC 0.704  PR AUC 0.302  (n=21,464, long=15.1%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.682  recall 0.613  precision 0.305  F1 0.408  ROC AUC 0.755  PR AUC 0.345  (n=21,464, long=15.1%, thr=0.185)
+    Gradient boosting + crowding       BA 0.699  recall 0.601  precision 0.346  F1 0.439  ROC AUC 0.786  PR AUC 0.398  (n=21,464, long=15.1%, thr=0.204)
+  subgroup obvious:
+    LogReg Model B (team baseline)     BA 0.604  recall 0.856  precision 0.365  F1 0.512  ROC AUC 0.670  PR AUC 0.418  (n=11,000, long=30.3%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.692  recall 0.911  precision 0.429  F1 0.583  ROC AUC 0.790  PR AUC 0.619  (n=11,000, long=30.3%, thr=0.185)
+    Gradient boosting + crowding       BA 0.728  recall 0.903  precision 0.467  F1 0.616  ROC AUC 0.841  PR AUC 0.714  (n=11,000, long=30.3%, thr=0.204)
+  subgroup adopted_only (analysis only):
+    LogReg Model B (team baseline)     BA 0.683  recall 0.665  precision 0.542  F1 0.597  ROC AUC 0.743  PR AUC 0.592  (n=16,460, long=34.7%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.724  recall 0.773  precision 0.559  F1 0.649  ROC AUC 0.801  PR AUC 0.696  (n=16,460, long=34.7%, thr=0.185)
+    Gradient boosting + crowding       BA 0.743  recall 0.767  precision 0.592  F1 0.669  ROC AUC 0.828  PR AUC 0.738  (n=16,460, long=34.7%, thr=0.204)
+  risk levels on test: {'High': {'n': 7671, 'long_stay_rate': 0.5041063746578021}, 'Low': {'n': 20397, 'long_stay_rate': 0.07927636417120165}, 'Medium': {'n': 4396, 'long_stay_rate': 0.2470427661510464}}
+
+== time split (split_time)
+train 138,258 (18.8% long), test 21,036 (30.2% long)
+  Majority class                     BA 0.500  recall 0.000  precision 0.000  F1 0.000  ROC AUC 0.500  PR AUC 0.302  (n=21,036, long=30.2%, thr=0.500)
+  LogReg Model B (team baseline)     BA 0.604  recall 0.619  precision 0.394  F1 0.482  ROC AUC 0.647  PR AUC 0.410  (n=21,036, long=30.2%, thr=0.500)
+  Staff rule (flag obvious cases)    BA 0.572  recall 0.551  precision 0.369  F1 0.442  ROC AUC 0.572  PR AUC 0.339  (n=21,036, long=30.2%, thr=0.500)
+  Gradient boosting, no crowding     BA 0.644  recall 0.665  precision 0.433  F1 0.525  ROC AUC 0.701  PR AUC 0.481  (n=21,036, long=30.2%, thr=0.191)
+  Gradient boosting + crowding       BA 0.653  recall 0.732  precision 0.427  F1 0.539  ROC AUC 0.710  PR AUC 0.480  (n=21,036, long=30.2%, thr=0.194)
+  AUC gain vs LogReg, 95% CI (animal bootstrap): [0.05613705219007641, 0.06973144971447556]
+  thresholds (from training OOF): {'Gradient boosting, no crowding': {'flag': 0.19128881098516, 'high': 0.3836322699627902, 'oof_ece': 0.010549140707959509, 'oof_brier': 0.12360824178619209}, 'Gradient boosting + crowding': {'flag': 0.1935342383162131, 'high': 0.3153352505763861, 'oof_ece': 0.00985526812100106, 'oof_brier': 0.1152805884892687}}
+  calibration on test: {'mean_predicted': 0.2542561566375632, 'observed_rate': 0.3024339227990112, 'ece': 0.07025256083494236, 'brier': 0.19327013884085004}
+  subgroup non_obvious:
+    LogReg Model B (team baseline)     BA 0.574  recall 0.367  precision 0.355  F1 0.361  ROC AUC 0.624  PR AUC 0.360  (n=11,544, long=24.7%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.608  recall 0.464  precision 0.380  F1 0.418  ROC AUC 0.674  PR AUC 0.407  (n=11,544, long=24.7%, thr=0.191)
+    Gradient boosting + crowding       BA 0.638  recall 0.588  precision 0.383  F1 0.464  ROC AUC 0.696  PR AUC 0.424  (n=11,544, long=24.7%, thr=0.194)
+  subgroup obvious:
+    LogReg Model B (team baseline)     BA 0.566  recall 0.825  precision 0.411  F1 0.549  ROC AUC 0.615  PR AUC 0.436  (n=9,492, long=36.9%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.633  recall 0.829  precision 0.463  F1 0.594  ROC AUC 0.690  PR AUC 0.523  (n=9,492, long=36.9%, thr=0.191)
+    Gradient boosting + crowding       BA 0.628  recall 0.848  precision 0.457  F1 0.594  ROC AUC 0.688  PR AUC 0.513  (n=9,492, long=36.9%, thr=0.194)
+  subgroup adopted_only (analysis only):
+    LogReg Model B (team baseline)     BA 0.642  recall 0.628  precision 0.591  F1 0.609  ROC AUC 0.691  PR AUC 0.630  (n=13,343, long=44.1%, thr=0.500)
+    Gradient boosting, no crowding     BA 0.665  recall 0.674  precision 0.608  F1 0.639  ROC AUC 0.732  PR AUC 0.698  (n=13,343, long=44.1%, thr=0.191)
+    Gradient boosting + crowding       BA 0.674  recall 0.737  precision 0.599  F1 0.661  ROC AUC 0.736  PR AUC 0.687  (n=13,343, long=44.1%, thr=0.194)
+  risk levels on test: {'High': {'n': 7074, 'long_stay_rate': 0.4902459711620017}, 'Low': {'n': 10131, 'long_stay_rate': 0.16859145197907413}, 'Medium': {'n': 3831, 'long_stay_rate': 0.3095797441921169}}
+
+== Final model on all labeled rows
+flag threshold 0.207, high threshold 0.3161370277390309; OOF ECE 0.0090
+OOF risk levels: {'High': {'n': 37908, 'long_stay_rate': 0.5}, 'Low': {'n': 103073, 'long_stay_rate': 0.08135981294810474}, 'Medium': {'n': 21339, 'long_stay_rate': 0.2582126622615868}}
+Similar-history groups saved: 162
+Saved models/long_stay_model.joblib, docs/model_results.json, figures

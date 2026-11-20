@@ -1,0 +1,826 @@
+{
+ "keys": [
+  "Animal Type",
+  "age_group",
+  "Intake Type",
+  "Intake Condition"
+ ],
+ "age_groups": [
+  "under 2 months",
+  "2-12 months",
+  "1-7 years",
+  "7+ years"
+ ],
+ "groups": {
+  "Cat | 1-7 years | Abandoned | Normal": {
+   "n": 168,
+   "long_stay_rate": 0.2619,
+   "median_stay_days": 11.2
+  },
+  "Cat | 1-7 years | Owner Surrender | Injured": {
+   "n": 92,
+   "long_stay_rate": 0.3261,
+   "median_stay_days": 17.3
+  },
+  "Cat | 1-7 years | Owner Surrender | Normal": {
+   "n": 3257,
+   "long_stay_rate": 0.2834,
+   "median_stay_days": 13.9
+  },
+  "Cat | 1-7 years | Owner Surrender | Sick": {
+   "n": 124,
+   "long_stay_rate": 0.2581,
+   "median_stay_days": 11.7
+  },
+  "Cat | 1-7 years | Public Assist | Normal": {
+   "n": 649,
+   "long_stay_rate": 0.1849,
+   "median_stay_days": 9.9
+  },
+  "Cat | 1-7 years | Stray | Feral": {
+   "n": 42,
+   "long_stay_rate": 0.0714,
+   "median_stay_days": 6.7
+  },
+  "Cat | 1-7 years | Stray | Injured": {
+   "n": 1539,
+   "long_stay_rate": 0.1832,
+   "median_stay_days": 4.4
+  },
+  "Cat | 1-7 years | Stray | Medical": {
+   "n": 41,
+   "long_stay_rate": 0.2439,
+   "median_stay_days": 10.2
+  },
+  "Cat | 1-7 years | Stray | Normal": {
+   "n": 6160,
+   "long_stay_rate": 0.1334,
+   "median_stay_days": 5.1
+  },
+  "Cat | 1-7 years | Stray | Nursing": {
+   "n": 48,
+   "long_stay_rate": 0.4792,
+   "median_stay_days": 17.4
+  },
+  "Cat | 1-7 years | Stray | Sick": {
+   "n": 517,
+   "long_stay_rate": 0.1315,
+   "median_stay_days": 4.0
+  },
+  "Cat | 2-12 months | Abandoned | Normal": {
+   "n": 196,
+   "long_stay_rate": 0.1378,
+   "median_stay_days": 7.2
+  },
+  "Cat | 2-12 months | Owner Surrender | Injured": {
+   "n": 68,
+   "long_stay_rate": 0.2206,
+   "median_stay_days": 6.2
+  },
+  "Cat | 2-12 months | Owner Surrender | Normal": {
+   "n": 5609,
+   "long_stay_rate": 0.1449,
+   "median_stay_days": 7.0
+  },
+  "Cat | 2-12 months | Owner Surrender | Sick": {
+   "n": 146,
+   "long_stay_rate": 0.2397,
+   "median_stay_days": 7.8
+  },
+  "Cat | 2-12 months | Public Assist | Normal": {
+   "n": 324,
+   "long_stay_rate": 0.1235,
+   "median_stay_days": 10.4
+  },
+  "Cat | 2-12 months | Public Assist | Sick": {
+   "n": 49,
+   "long_stay_rate": 0.5306,
+   "median_stay_days": 34.8
+  },
+  "Cat | 2-12 months | Stray | Feral": {
+   "n": 50,
+   "long_stay_rate": 0.1,
+   "median_stay_days": 5.1
+  },
+  "Cat | 2-12 months | Stray | Injured": {
+   "n": 1300,
+   "long_stay_rate": 0.2438,
+   "median_stay_days": 6.4
+  },
+  "Cat | 2-12 months | Stray | Medical": {
+   "n": 32,
+   "long_stay_rate": 0.2188,
+   "median_stay_days": 8.9
+  },
+  "Cat | 2-12 months | Stray | Normal": {
+   "n": 13841,
+   "long_stay_rate": 0.1201,
+   "median_stay_days": 6.0
+  },
+  "Cat | 2-12 months | Stray | Nursing": {
+   "n": 112,
+   "long_stay_rate": 0.4375,
+   "median_stay_days": 12.5
+  },
+  "Cat | 2-12 months | Stray | Sick": {
+   "n": 457,
+   "long_stay_rate": 0.2341,
+   "median_stay_days": 7.4
+  },
+  "Cat | 7+ years | Owner Surrender | Normal": {
+   "n": 1333,
+   "long_stay_rate": 0.3841,
+   "median_stay_days": 19.2
+  },
+  "Cat | 7+ years | Owner Surrender | Sick": {
+   "n": 54,
+   "long_stay_rate": 0.0926,
+   "median_stay_days": 2.0
+  },
+  "Cat | 7+ years | Public Assist | Normal": {
+   "n": 151,
+   "long_stay_rate": 0.1589,
+   "median_stay_days": 8.0
+  },
+  "Cat | 7+ years | Stray | Aged": {
+   "n": 30,
+   "long_stay_rate": 0.0667,
+   "median_stay_days": 2.9
+  },
+  "Cat | 7+ years | Stray | Injured": {
+   "n": 281,
+   "long_stay_rate": 0.1032,
+   "median_stay_days": 3.8
+  },
+  "Cat | 7+ years | Stray | Normal": {
+   "n": 815,
+   "long_stay_rate": 0.1791,
+   "median_stay_days": 5.9
+  },
+  "Cat | 7+ years | Stray | Sick": {
+   "n": 314,
+   "long_stay_rate": 0.0924,
+   "median_stay_days": 2.6
+  },
+  "Cat | under 2 months | Abandoned | Neonatal": {
+   "n": 72,
+   "long_stay_rate": 0.1806,
+   "median_stay_days": 0.2
+  },
+  "Cat | under 2 months | Abandoned | Normal": {
+   "n": 194,
+   "long_stay_rate": 0.567,
+   "median_stay_days": 35.1
+  },
+  "Cat | under 2 months | Abandoned | Nursing": {
+   "n": 60,
+   "long_stay_rate": 0.1667,
+   "median_stay_days": 0.2
+  },
+  "Cat | under 2 months | Owner Surrender | Neonatal": {
+   "n": 57,
+   "long_stay_rate": 0.4386,
+   "median_stay_days": 15.6
+  },
+  "Cat | under 2 months | Owner Surrender | Normal": {
+   "n": 2201,
+   "long_stay_rate": 0.4021,
+   "median_stay_days": 21.1
+  },
+  "Cat | under 2 months | Owner Surrender | Nursing": {
+   "n": 78,
+   "long_stay_rate": 0.4615,
+   "median_stay_days": 8.3
+  },
+  "Cat | under 2 months | Owner Surrender | Sick": {
+   "n": 101,
+   "long_stay_rate": 0.2475,
+   "median_stay_days": 2.8
+  },
+  "Cat | under 2 months | Public Assist | Normal": {
+   "n": 100,
+   "long_stay_rate": 0.28,
+   "median_stay_days": 12.5
+  },
+  "Cat | under 2 months | Public Assist | Nursing": {
+   "n": 30,
+   "long_stay_rate": 0.5333,
+   "median_stay_days": 69.4
+  },
+  "Cat | under 2 months | Stray | Injured": {
+   "n": 914,
+   "long_stay_rate": 0.2801,
+   "median_stay_days": 4.2
+  },
+  "Cat | under 2 months | Stray | Medical": {
+   "n": 64,
+   "long_stay_rate": 0.3906,
+   "median_stay_days": 6.1
+  },
+  "Cat | under 2 months | Stray | Neonatal": {
+   "n": 1089,
+   "long_stay_rate": 0.2268,
+   "median_stay_days": 0.2
+  },
+  "Cat | under 2 months | Stray | Normal": {
+   "n": 21144,
+   "long_stay_rate": 0.4051,
+   "median_stay_days": 16.8
+  },
+  "Cat | under 2 months | Stray | Nursing": {
+   "n": 2032,
+   "long_stay_rate": 0.248,
+   "median_stay_days": 0.3
+  },
+  "Cat | under 2 months | Stray | Other": {
+   "n": 30,
+   "long_stay_rate": 0.2,
+   "median_stay_days": 2.1
+  },
+  "Cat | under 2 months | Stray | Sick": {
+   "n": 1362,
+   "long_stay_rate": 0.2856,
+   "median_stay_days": 2.9
+  },
+  "Cat | unknown | Owner Surrender | Normal": {
+   "n": 33,
+   "long_stay_rate": 0.1818,
+   "median_stay_days": 1.8
+  },
+  "Cat | unknown | Stray | Neonatal": {
+   "n": 111,
+   "long_stay_rate": 0.4324,
+   "median_stay_days": 9.6
+  },
+  "Cat | unknown | Stray | Normal": {
+   "n": 298,
+   "long_stay_rate": 0.5268,
+   "median_stay_days": 44.3
+  },
+  "Cat | unknown | Stray | Nursing": {
+   "n": 146,
+   "long_stay_rate": 0.4452,
+   "median_stay_days": 12.1
+  },
+  "Dog | 1-7 years | Abandoned | Normal": {
+   "n": 326,
+   "long_stay_rate": 0.3405,
+   "median_stay_days": 15.0
+  },
+  "Dog | 1-7 years | Euthanasia Request | Normal": {
+   "n": 42,
+   "long_stay_rate": 0.0238,
+   "median_stay_days": 0.8
+  },
+  "Dog | 1-7 years | Owner Surrender | Injured": {
+   "n": 237,
+   "long_stay_rate": 0.2447,
+   "median_stay_days": 6.8
+  },
+  "Dog | 1-7 years | Owner Surrender | Normal": {
+   "n": 7863,
+   "long_stay_rate": 0.2789,
+   "median_stay_days": 10.8
+  },
+  "Dog | 1-7 years | Owner Surrender | Sick": {
+   "n": 179,
+   "long_stay_rate": 0.1844,
+   "median_stay_days": 4.8
+  },
+  "Dog | 1-7 years | Public Assist | Injured": {
+   "n": 113,
+   "long_stay_rate": 0.2566,
+   "median_stay_days": 11.4
+  },
+  "Dog | 1-7 years | Public Assist | Normal": {
+   "n": 4645,
+   "long_stay_rate": 0.1068,
+   "median_stay_days": 8.2
+  },
+  "Dog | 1-7 years | Public Assist | Sick": {
+   "n": 48,
+   "long_stay_rate": 0.1875,
+   "median_stay_days": 13.7
+  },
+  "Dog | 1-7 years | Stray | Injured": {
+   "n": 2001,
+   "long_stay_rate": 0.2624,
+   "median_stay_days": 7.1
+  },
+  "Dog | 1-7 years | Stray | Medical": {
+   "n": 97,
+   "long_stay_rate": 0.268,
+   "median_stay_days": 7.2
+  },
+  "Dog | 1-7 years | Stray | Normal": {
+   "n": 21678,
+   "long_stay_rate": 0.1645,
+   "median_stay_days": 5.3
+  },
+  "Dog | 1-7 years | Stray | Nursing": {
+   "n": 77,
+   "long_stay_rate": 0.3766,
+   "median_stay_days": 14.0
+  },
+  "Dog | 1-7 years | Stray | Other": {
+   "n": 44,
+   "long_stay_rate": 0.3636,
+   "median_stay_days": 12.2
+  },
+  "Dog | 1-7 years | Stray | Pregnant": {
+   "n": 43,
+   "long_stay_rate": 0.186,
+   "median_stay_days": 5.0
+  },
+  "Dog | 1-7 years | Stray | Sick": {
+   "n": 408,
+   "long_stay_rate": 0.1936,
+   "median_stay_days": 6.9
+  },
+  "Dog | 2-12 months | Abandoned | Normal": {
+   "n": 404,
+   "long_stay_rate": 0.2104,
+   "median_stay_days": 9.2
+  },
+  "Dog | 2-12 months | Owner Surrender | Injured": {
+   "n": 229,
+   "long_stay_rate": 0.4279,
+   "median_stay_days": 20.1
+  },
+  "Dog | 2-12 months | Owner Surrender | Normal": {
+   "n": 7862,
+   "long_stay_rate": 0.1427,
+   "median_stay_days": 5.1
+  },
+  "Dog | 2-12 months | Owner Surrender | Other": {
+   "n": 30,
+   "long_stay_rate": 0.0333,
+   "median_stay_days": 3.8
+  },
+  "Dog | 2-12 months | Owner Surrender | Sick": {
+   "n": 327,
+   "long_stay_rate": 0.0979,
+   "median_stay_days": 1.0
+  },
+  "Dog | 2-12 months | Public Assist | Injured": {
+   "n": 59,
+   "long_stay_rate": 0.3559,
+   "median_stay_days": 22.0
+  },
+  "Dog | 2-12 months | Public Assist | Normal": {
+   "n": 1935,
+   "long_stay_rate": 0.0961,
+   "median_stay_days": 8.8
+  },
+  "Dog | 2-12 months | Public Assist | Sick": {
+   "n": 34,
+   "long_stay_rate": 0.1765,
+   "median_stay_days": 14.0
+  },
+  "Dog | 2-12 months | Stray | Injured": {
+   "n": 1354,
+   "long_stay_rate": 0.3131,
+   "median_stay_days": 10.6
+  },
+  "Dog | 2-12 months | Stray | Medical": {
+   "n": 81,
+   "long_stay_rate": 0.2469,
+   "median_stay_days": 10.1
+  },
+  "Dog | 2-12 months | Stray | Normal": {
+   "n": 24301,
+   "long_stay_rate": 0.0982,
+   "median_stay_days": 5.3
+  },
+  "Dog | 2-12 months | Stray | Nursing": {
+   "n": 34,
+   "long_stay_rate": 0.2647,
+   "median_stay_days": 10.0
+  },
+  "Dog | 2-12 months | Stray | Other": {
+   "n": 34,
+   "long_stay_rate": 0.2353,
+   "median_stay_days": 5.9
+  },
+  "Dog | 2-12 months | Stray | Sick": {
+   "n": 762,
+   "long_stay_rate": 0.1352,
+   "median_stay_days": 4.2
+  },
+  "Dog | 7+ years | Abandoned | Normal": {
+   "n": 36,
+   "long_stay_rate": 0.3333,
+   "median_stay_days": 8.1
+  },
+  "Dog | 7+ years | Euthanasia Request | Aged": {
+   "n": 34,
+   "long_stay_rate": 0.0,
+   "median_stay_days": 0.1
+  },
+  "Dog | 7+ years | Euthanasia Request | Sick": {
+   "n": 39,
+   "long_stay_rate": 0.0,
+   "median_stay_days": 0.1
+  },
+  "Dog | 7+ years | Owner Surrender | Aged": {
+   "n": 92,
+   "long_stay_rate": 0.163,
+   "median_stay_days": 3.1
+  },
+  "Dog | 7+ years | Owner Surrender | Injured": {
+   "n": 63,
+   "long_stay_rate": 0.1111,
+   "median_stay_days": 3.1
+  },
+  "Dog | 7+ years | Owner Surrender | Normal": {
+   "n": 1522,
+   "long_stay_rate": 0.2865,
+   "median_stay_days": 9.0
+  },
+  "Dog | 7+ years | Owner Surrender | Sick": {
+   "n": 95,
+   "long_stay_rate": 0.0947,
+   "median_stay_days": 1.1
+  },
+  "Dog | 7+ years | Public Assist | Aged": {
+   "n": 38,
+   "long_stay_rate": 0.0789,
+   "median_stay_days": 7.0
+  },
+  "Dog | 7+ years | Public Assist | Normal": {
+   "n": 883,
+   "long_stay_rate": 0.0849,
+   "median_stay_days": 6.9
+  },
+  "Dog | 7+ years | Stray | Aged": {
+   "n": 259,
+   "long_stay_rate": 0.0888,
+   "median_stay_days": 1.7
+  },
+  "Dog | 7+ years | Stray | Injured": {
+   "n": 519,
+   "long_stay_rate": 0.1137,
+   "median_stay_days": 3.0
+  },
+  "Dog | 7+ years | Stray | Medical": {
+   "n": 32,
+   "long_stay_rate": 0.25,
+   "median_stay_days": 2.5
+  },
+  "Dog | 7+ years | Stray | Normal": {
+   "n": 3767,
+   "long_stay_rate": 0.0953,
+   "median_stay_days": 2.0
+  },
+  "Dog | 7+ years | Stray | Sick": {
+   "n": 213,
+   "long_stay_rate": 0.1268,
+   "median_stay_days": 4.0
+  },
+  "Dog | under 2 months | Abandoned | Normal": {
+   "n": 172,
+   "long_stay_rate": 0.1919,
+   "median_stay_days": 11.1
+  },
+  "Dog | under 2 months | Owner Surrender | Injured": {
+   "n": 33,
+   "long_stay_rate": 0.0303,
+   "median_stay_days": 2.0
+  },
+  "Dog | under 2 months | Owner Surrender | Neonatal": {
+   "n": 62,
+   "long_stay_rate": 0.3871,
+   "median_stay_days": 10.3
+  },
+  "Dog | under 2 months | Owner Surrender | Normal": {
+   "n": 1642,
+   "long_stay_rate": 0.1748,
+   "median_stay_days": 3.2
+  },
+  "Dog | under 2 months | Owner Surrender | Nursing": {
+   "n": 118,
+   "long_stay_rate": 0.4068,
+   "median_stay_days": 7.1
+  },
+  "Dog | under 2 months | Owner Surrender | Sick": {
+   "n": 161,
+   "long_stay_rate": 0.0497,
+   "median_stay_days": 0.2
+  },
+  "Dog | under 2 months | Public Assist | Normal": {
+   "n": 238,
+   "long_stay_rate": 0.1387,
+   "median_stay_days": 8.2
+  },
+  "Dog | under 2 months | Public Assist | Nursing": {
+   "n": 53,
+   "long_stay_rate": 0.1509,
+   "median_stay_days": 9.9
+  },
+  "Dog | under 2 months | Stray | Injured": {
+   "n": 176,
+   "long_stay_rate": 0.2386,
+   "median_stay_days": 5.6
+  },
+  "Dog | under 2 months | Stray | Medical": {
+   "n": 42,
+   "long_stay_rate": 0.1905,
+   "median_stay_days": 13.1
+  },
+  "Dog | under 2 months | Stray | Neonatal": {
+   "n": 280,
+   "long_stay_rate": 0.2393,
+   "median_stay_days": 2.6
+  },
+  "Dog | under 2 months | Stray | Normal": {
+   "n": 5598,
+   "long_stay_rate": 0.1949,
+   "median_stay_days": 6.0
+  },
+  "Dog | under 2 months | Stray | Nursing": {
+   "n": 674,
+   "long_stay_rate": 0.3798,
+   "median_stay_days": 15.4
+  },
+  "Dog | under 2 months | Stray | Sick": {
+   "n": 342,
+   "long_stay_rate": 0.1287,
+   "median_stay_days": 3.0
+  },
+  "Dog | unknown | Owner Surrender | Normal": {
+   "n": 48,
+   "long_stay_rate": 0.2292,
+   "median_stay_days": 1.2
+  },
+  "Dog | unknown | Stray | Neonatal": {
+   "n": 44,
+   "long_stay_rate": 0.3182,
+   "median_stay_days": 9.3
+  },
+  "Dog | unknown | Stray | Normal": {
+   "n": 156,
+   "long_stay_rate": 0.4167,
+   "median_stay_days": 5.4
+  },
+  "Dog | unknown | Stray | Nursing": {
+   "n": 165,
+   "long_stay_rate": 0.3939,
+   "median_stay_days": 14.3
+  },
+  "Cat | 1-7 years | Abandoned": {
+   "n": 179,
+   "long_stay_rate": 0.2626,
+   "median_stay_days": 11.2
+  },
+  "Cat | 1-7 years | Owner Surrender": {
+   "n": 3532,
+   "long_stay_rate": 0.2845,
+   "median_stay_days": 13.9
+  },
+  "Cat | 1-7 years | Public Assist": {
+   "n": 704,
+   "long_stay_rate": 0.1974,
+   "median_stay_days": 9.9
+  },
+  "Cat | 1-7 years | Stray": {
+   "n": 8401,
+   "long_stay_rate": 0.1453,
+   "median_stay_days": 5.0
+  },
+  "Cat | 2-12 months | Abandoned": {
+   "n": 205,
+   "long_stay_rate": 0.1463,
+   "median_stay_days": 7.2
+  },
+  "Cat | 2-12 months | Owner Surrender": {
+   "n": 5863,
+   "long_stay_rate": 0.1486,
+   "median_stay_days": 7.0
+  },
+  "Cat | 2-12 months | Public Assist": {
+   "n": 395,
+   "long_stay_rate": 0.1873,
+   "median_stay_days": 11.2
+  },
+  "Cat | 2-12 months | Stray": {
+   "n": 15835,
+   "long_stay_rate": 0.1363,
+   "median_stay_days": 6.0
+  },
+  "Cat | 7+ years | Euthanasia Request": {
+   "n": 34,
+   "long_stay_rate": 0.0294,
+   "median_stay_days": 0.1
+  },
+  "Cat | 7+ years | Owner Surrender": {
+   "n": 1425,
+   "long_stay_rate": 0.3691,
+   "median_stay_days": 17.8
+  },
+  "Cat | 7+ years | Public Assist": {
+   "n": 164,
+   "long_stay_rate": 0.1524,
+   "median_stay_days": 8.0
+  },
+  "Cat | 7+ years | Stray": {
+   "n": 1475,
+   "long_stay_rate": 0.1417,
+   "median_stay_days": 4.1
+  },
+  "Cat | under 2 months | Abandoned": {
+   "n": 346,
+   "long_stay_rate": 0.4017,
+   "median_stay_days": 9.2
+  },
+  "Cat | under 2 months | Owner Surrender": {
+   "n": 2468,
+   "long_stay_rate": 0.3959,
+   "median_stay_days": 19.8
+  },
+  "Cat | under 2 months | Public Assist": {
+   "n": 159,
+   "long_stay_rate": 0.3459,
+   "median_stay_days": 13.2
+  },
+  "Cat | under 2 months | Stray": {
+   "n": 26690,
+   "long_stay_rate": 0.3751,
+   "median_stay_days": 10.8
+  },
+  "Cat | unknown | Owner Surrender": {
+   "n": 51,
+   "long_stay_rate": 0.1373,
+   "median_stay_days": 1.5
+  },
+  "Cat | unknown | Stray": {
+   "n": 572,
+   "long_stay_rate": 0.479,
+   "median_stay_days": 17.0
+  },
+  "Dog | 1-7 years | Abandoned": {
+   "n": 364,
+   "long_stay_rate": 0.3489,
+   "median_stay_days": 15.5
+  },
+  "Dog | 1-7 years | Euthanasia Request": {
+   "n": 54,
+   "long_stay_rate": 0.0185,
+   "median_stay_days": 0.7
+  },
+  "Dog | 1-7 years | Owner Surrender": {
+   "n": 8361,
+   "long_stay_rate": 0.2753,
+   "median_stay_days": 10.2
+  },
+  "Dog | 1-7 years | Public Assist": {
+   "n": 4887,
+   "long_stay_rate": 0.114,
+   "median_stay_days": 8.5
+  },
+  "Dog | 1-7 years | Stray": {
+   "n": 24400,
+   "long_stay_rate": 0.1748,
+   "median_stay_days": 5.7
+  },
+  "Dog | 2-12 months | Abandoned": {
+   "n": 429,
+   "long_stay_rate": 0.2261,
+   "median_stay_days": 9.3
+  },
+  "Dog | 2-12 months | Owner Surrender": {
+   "n": 8503,
+   "long_stay_rate": 0.1491,
+   "median_stay_days": 5.1
+  },
+  "Dog | 2-12 months | Public Assist": {
+   "n": 2067,
+   "long_stay_rate": 0.1118,
+   "median_stay_days": 8.9
+  },
+  "Dog | 2-12 months | Stray": {
+   "n": 26625,
+   "long_stay_rate": 0.1113,
+   "median_stay_days": 5.6
+  },
+  "Dog | 7+ years | Abandoned": {
+   "n": 39,
+   "long_stay_rate": 0.3077,
+   "median_stay_days": 8.1
+  },
+  "Dog | 7+ years | Euthanasia Request": {
+   "n": 100,
+   "long_stay_rate": 0.01,
+   "median_stay_days": 0.1
+  },
+  "Dog | 7+ years | Owner Surrender": {
+   "n": 1794,
+   "long_stay_rate": 0.2625,
+   "median_stay_days": 7.1
+  },
+  "Dog | 7+ years | Public Assist": {
+   "n": 974,
+   "long_stay_rate": 0.0852,
+   "median_stay_days": 6.9
+  },
+  "Dog | 7+ years | Stray": {
+   "n": 4820,
+   "long_stay_rate": 0.1,
+   "median_stay_days": 2.1
+  },
+  "Dog | under 2 months | Abandoned": {
+   "n": 232,
+   "long_stay_rate": 0.2026,
+   "median_stay_days": 10.1
+  },
+  "Dog | under 2 months | Owner Surrender": {
+   "n": 2053,
+   "long_stay_rate": 0.1797,
+   "median_stay_days": 3.1
+  },
+  "Dog | under 2 months | Public Assist": {
+   "n": 355,
+   "long_stay_rate": 0.2056,
+   "median_stay_days": 8.9
+  },
+  "Dog | under 2 months | Stray": {
+   "n": 7150,
+   "long_stay_rate": 0.2127,
+   "median_stay_days": 6.0
+  },
+  "Dog | unknown | Owner Surrender": {
+   "n": 88,
+   "long_stay_rate": 0.3864,
+   "median_stay_days": 3.5
+  },
+  "Dog | unknown | Public Assist": {
+   "n": 41,
+   "long_stay_rate": 0.3659,
+   "median_stay_days": 12.1
+  },
+  "Dog | unknown | Stray": {
+   "n": 398,
+   "long_stay_rate": 0.3719,
+   "median_stay_days": 8.2
+  },
+  "Cat | 1-7 years": {
+   "n": 12832,
+   "long_stay_rate": 0.1881,
+   "median_stay_days": 7.0
+  },
+  "Cat | 2-12 months": {
+   "n": 22308,
+   "long_stay_rate": 0.1406,
+   "median_stay_days": 6.2
+  },
+  "Cat | 7+ years": {
+   "n": 3112,
+   "long_stay_rate": 0.2452,
+   "median_stay_days": 8.0
+  },
+  "Cat | under 2 months": {
+   "n": 29663,
+   "long_stay_rate": 0.377,
+   "median_stay_days": 11.3
+  },
+  "Cat | unknown": {
+   "n": 640,
+   "long_stay_rate": 0.4437,
+   "median_stay_days": 12.5
+  },
+  "Dog | 1-7 years": {
+   "n": 38066,
+   "long_stay_rate": 0.1905,
+   "median_stay_days": 6.9
+  },
+  "Dog | 2-12 months": {
+   "n": 37648,
+   "long_stay_rate": 0.1211,
+   "median_stay_days": 5.9
+  },
+  "Dog | 7+ years": {
+   "n": 7728,
+   "long_stay_rate": 0.1357,
+   "median_stay_days": 3.8
+  },
+  "Dog | under 2 months": {
+   "n": 9795,
+   "long_stay_rate": 0.2053,
+   "median_stay_days": 5.5
+  },
+  "Dog | unknown": {
+   "n": 528,
+   "long_stay_rate": 0.3731,
+   "median_stay_days": 9.3
+  },
+  "Cat": {
+   "n": 68555,
+   "long_stay_rate": 0.2593,
+   "median_stay_days": 7.2
+  },
+  "Dog": {
+   "n": 93765,
+   "long_stay_rate": 0.1607,
+   "median_stay_days": 6.0
+  }
+ }
+}

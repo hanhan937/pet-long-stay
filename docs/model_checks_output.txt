@@ -1,0 +1,80 @@
+Tree settings from train_model.py: {'learning_rate': 0.05, 'max_leaf_nodes': 127, 'min_samples_leaf': 20, 'max_iter': 400}
+
+== 1-2. Model or features? Would combining help?
+  [grouped] fitting LogReg, same inputs, no crowding
+  [grouped] fitting LogReg, same inputs + crowding
+  [grouped] fitting Gradient boosting, no crowding
+  [grouped] fitting Gradient boosting + crowding (final)
+    LogReg Model B (team baseline)           BA 0.664  recall 0.650  ROC AUC 0.724  PR AUC 0.371
+    LogReg, same inputs, no crowding         BA 0.675  recall 0.725  ROC AUC 0.729  PR AUC 0.361  CV 0.731
+    LogReg, same inputs + crowding           BA 0.681  recall 0.755  ROC AUC 0.740  PR AUC 0.374  CV 0.740
+    Gradient boosting, no crowding           BA 0.717  recall 0.764  ROC AUC 0.790  PR AUC 0.505  CV 0.784
+    Gradient boosting + crowding (final)     BA 0.740  recall 0.754  ROC AUC 0.822  PR AUC 0.581  CV 0.814
+    non-obvious (own threshold): LogReg Model B recall 0.438 prec 0.296 AUC 0.704 PR 0.302; LogReg, same inputs, no crowding recall 0.559 prec 0.279 AUC 0.722 PR 0.309; LogReg, same inputs + crowding recall 0.618 prec 0.280 AUC 0.740 PR 0.326; Gradient boosting, no crowding recall 0.613 prec 0.305 AUC 0.755 PR 0.345; Gradient boosting + crowding recall 0.601 prec 0.346 AUC 0.786 PR 0.398
+    equal budget: flag 36.5% of animals (share from training OOF)
+      LogReg Model B (team baseline)           all: recall 0.629 prec 0.346 flagged 0.368 | non-obvious: recall 0.405 prec 0.306
+      LogReg, same inputs, no crowding         all: recall 0.639 prec 0.353 flagged 0.366 | non-obvious: recall 0.428 prec 0.308
+      LogReg, same inputs + crowding           all: recall 0.651 prec 0.361 flagged 0.365 | non-obvious: recall 0.470 prec 0.323
+      Gradient boosting, no crowding           all: recall 0.711 prec 0.392 flagged 0.367 | non-obvious: recall 0.534 prec 0.329
+      Gradient boosting + crowding (final)     all: recall 0.754 prec 0.410 flagged 0.372 | non-obvious: recall 0.601 prec 0.346
+    tree vs same-input LogReg AUC diff 95% CI: [0.07719479485670357, 0.08533380679765223]
+    combine check: {'prediction_correlation_pearson': 0.6933246545167167, 'prediction_correlation_spearman': 0.7960880720634794, 'error_correlation': 0.9313333422571367, 'oof_auc_logreg': 0.7402570911613193, 'oof_auc_tree': 0.8140317835422932, 'oof_auc_simple_average': 0.8004674746954537}
+  [time] fitting LogReg, same inputs, no crowding
+  [time] fitting LogReg, same inputs + crowding
+  [time] fitting Gradient boosting, no crowding
+  [time] fitting Gradient boosting + crowding (final)
+    LogReg Model B (team baseline)           BA 0.604  recall 0.619  ROC AUC 0.647  PR AUC 0.410
+    LogReg, same inputs, no crowding         BA 0.612  recall 0.664  ROC AUC 0.651  PR AUC 0.403  CV 0.743
+    LogReg, same inputs + crowding           BA 0.619  recall 0.773  ROC AUC 0.655  PR AUC 0.401  CV 0.748
+    Gradient boosting, no crowding           BA 0.644  recall 0.665  ROC AUC 0.701  PR AUC 0.481  CV 0.795
+    Gradient boosting + crowding (final)     BA 0.653  recall 0.732  ROC AUC 0.710  PR AUC 0.480  CV 0.821
+    non-obvious (own threshold): LogReg Model B recall 0.367 prec 0.355 AUC 0.624 PR 0.360; LogReg, same inputs, no crowding recall 0.446 prec 0.350 AUC 0.649 PR 0.374; LogReg, same inputs + crowding recall 0.638 prec 0.347 AUC 0.668 PR 0.387; Gradient boosting, no crowding recall 0.464 prec 0.380 AUC 0.674 PR 0.407; Gradient boosting + crowding recall 0.588 prec 0.383 AUC 0.696 PR 0.424
+    equal budget: flag 35.0% of animals (share from training OOF)
+      LogReg Model B (team baseline)           all: recall 0.588 prec 0.401 flagged 0.443 | non-obvious: recall 0.317 prec 0.364
+      LogReg, same inputs, no crowding         all: recall 0.598 prec 0.413 flagged 0.438 | non-obvious: recall 0.346 prec 0.380
+      LogReg, same inputs + crowding           all: recall 0.705 prec 0.399 flagged 0.535 | non-obvious: recall 0.525 prec 0.369
+      Gradient boosting, no crowding           all: recall 0.643 prec 0.442 flagged 0.440 | non-obvious: recall 0.432 prec 0.392
+      Gradient boosting + crowding (final)     all: recall 0.732 prec 0.427 flagged 0.518 | non-obvious: recall 0.588 prec 0.383
+    tree vs same-input LogReg AUC diff 95% CI: [0.048481527833202635, 0.06067894156012491]
+
+== 3. What the model learned (grouped split, final configuration)
+    age                              AUC drop 0.1607 (sd 0.0032)
+    intake type                      AUC drop 0.0237 (sd 0.0005)
+    intake condition                 AUC drop 0.0192 (sd 0.0006)
+    species                          AUC drop 0.0022 (sd 0.0003)
+    sex / spay-neuter                AUC drop 0.0427 (sd 0.0020)
+    breed (primary + mix flag)       AUC drop 0.1240 (sd 0.0018)
+    colour (primary + multi flag)    AUC drop 0.0115 (sd 0.0004)
+    intake month                     AUC drop 0.0162 (sd 0.0005)
+    crowding (3 counts)              AUC drop 0.0609 (sd 0.0011)
+    age dependence: {'grid': [7.0, 30.0, 60.0, 90.0, 180.0, 365.0, 730.0, 1095.0, 1825.0, 2920.0, 4380.0], 'mean_probability': [0.3796945816647623, 0.19372084713179616, 0.08364815170520852, 0.0833670666469963, 0.10311281149413008, 0.1660305095799713, 0.18766065418531433, 0.1990293640699022, 0.2068577525976591, 0.21793825169764044, 0.14989616633482394]}
+    crowding dependence: {'grid': [512.0, 620.0, 692.0, 750.0, 801.0, 847.0, 903.0, 956.0, 1000.0, 1051.619999999999, 1129.0, 1218.0, 1377.0], 'mean_probability': [0.22907752579001014, 0.1975702444710413, 0.193408292758159, 0.20095708574116142, 0.19674117164142846, 0.1927282221908259, 0.20723554304368702, 0.20804854051609512, 0.20528502149860778, 0.19846070890590983, 0.21591486590285427, 0.2174559466217493, 0.22723911084150292]}
+
+== 4. Groups (grouped test set, threshold from training OOF)
+  by species:
+    Cat                                n 13,832  long 0.257  pred 0.257  recall 0.829  FPR 0.386  prec 0.426  AUC 0.815
+    Dog                                n 18,632  long 0.162  pred 0.159  recall 0.665  FPR 0.201  prec 0.390  AUC 0.817
+  by age_group:
+    1-7 years                          n 10,022  long 0.188  pred 0.186  recall 0.686  FPR 0.299  prec 0.348  AUC 0.766
+    2-12 months                        n 12,000  long 0.131  pred 0.128  recall 0.543  FPR 0.161  prec 0.336  AUC 0.793
+    7+ years                           n  2,208  long 0.166  pred 0.163  recall 0.549  FPR 0.220  prec 0.332  AUC 0.736
+    under 2 months                     n  7,996  long 0.331  pred 0.330  recall 0.946  FPR 0.474  prec 0.497  AUC 0.861
+    unknown                            n    238  long 0.420  pred 0.439  recall 0.990  FPR 0.478  prec 0.600  AUC 0.935
+  by breed_group:
+    Cat: Domestic Longhair             n    499  long 0.222  pred 0.229  recall 0.802  FPR 0.312  prec 0.424  AUC 0.825
+    Cat: Domestic Medium Hair          n  1,092  long 0.242  pred 0.256  recall 0.799  FPR 0.406  prec 0.386  AUC 0.772
+    Cat: Domestic Shorthair            n 11,550  long 0.262  pred 0.261  recall 0.839  FPR 0.396  prec 0.430  AUC 0.818
+    Cat: Siamese                       n    395  long 0.230  pred 0.214  recall 0.725  FPR 0.283  prec 0.434  AUC 0.813
+    Cat: other                         n    249  long 0.209  pred 0.200  recall 0.654  FPR 0.234  prec 0.425  AUC 0.793
+    Dog: Australian Cattle Dog         n    663  long 0.160  pred 0.193  recall 0.689  FPR 0.273  prec 0.324  AUC 0.767
+    Dog: Chihuahua Shorthair           n  1,997  long 0.087  pred 0.082  recall 0.312  FPR 0.047  prec 0.386  AUC 0.764
+    Dog: German Shepherd               n  1,391  long 0.154  pred 0.154  recall 0.607  FPR 0.175  prec 0.387  AUC 0.813
+    Dog: Labrador Retriever            n  2,720  long 0.187  pred 0.179  recall 0.652  FPR 0.236  prec 0.389  AUC 0.794
+    Dog: Pit Bull                      n  2,802  long 0.290  pred 0.295  recall 0.874  FPR 0.554  prec 0.392  AUC 0.742
+    Dog: other                         n  9,059  long 0.133  pred 0.125  recall 0.589  FPR 0.137  prec 0.397  AUC 0.828
+  by pit_bull_type:
+    Cat                                n 13,832  long 0.257  pred 0.257  recall 0.829  FPR 0.386  prec 0.426  AUC 0.815
+    Dog: not pit-bull type             n 15,430  long 0.136  pred 0.130  recall 0.574  FPR 0.138  prec 0.395  AUC 0.818
+    Dog: pit-bull type                 n  3,202  long 0.287  pred 0.296  recall 0.875  FPR 0.569  prec 0.382  AUC 0.736
+
+Saved docs/model_checks.json and figures model_3..5
