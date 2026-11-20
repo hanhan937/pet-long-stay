@@ -1,0 +1,754 @@
+{
+ "grid": [
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 20,
+   "max_iter": 400,
+   "cv_roc_auc": 0.7945156967904282,
+   "cv_roc_auc_sd": 0.002611847342315328
+  },
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 200,
+   "max_iter": 400,
+   "cv_roc_auc": 0.7936102399690705,
+   "cv_roc_auc_sd": 0.0025150900767480357
+  },
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 63,
+   "min_samples_leaf": 20,
+   "max_iter": 400,
+   "cv_roc_auc": 0.8075508421774474,
+   "cv_roc_auc_sd": 0.002168185054253172
+  },
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 63,
+   "min_samples_leaf": 200,
+   "max_iter": 400,
+   "cv_roc_auc": 0.8028792001789884,
+   "cv_roc_auc_sd": 0.0018444974426836925
+  },
+  {
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 20,
+   "max_iter": 200,
+   "cv_roc_auc": 0.7942043558600399,
+   "cv_roc_auc_sd": 0.0029971049429682924
+  },
+  {
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 200,
+   "max_iter": 200,
+   "cv_roc_auc": 0.793120082128152,
+   "cv_roc_auc_sd": 0.0030327677696452052
+  },
+  {
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 63,
+   "min_samples_leaf": 20,
+   "max_iter": 200,
+   "cv_roc_auc": 0.8073595507245778,
+   "cv_roc_auc_sd": 0.0026220978365145693
+  },
+  {
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 63,
+   "min_samples_leaf": 200,
+   "max_iter": 200,
+   "cv_roc_auc": 0.8012973471059923,
+   "cv_roc_auc_sd": 0.002481520701081758
+  },
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 127,
+   "min_samples_leaf": 20,
+   "max_iter": 400,
+   "cv_roc_auc": 0.814090972993731,
+   "cv_roc_auc_sd": 0.002011940232145832
+  },
+  {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 127,
+   "min_samples_leaf": 50,
+   "max_iter": 400,
+   "cv_roc_auc": 0.8124128420392708,
+   "cv_roc_auc_sd": 0.002156860300526374
+  }
+ ],
+ "params": {
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 127,
+  "min_samples_leaf": 20,
+  "max_iter": 400
+ },
+ "grouped": {
+  "train_rows": 129856,
+  "test_rows": 32464,
+  "train_prevalence": 0.2024,
+  "test_prevalence": 0.2024,
+  "calibration_test": {
+   "mean_predicted": 0.2004,
+   "observed_rate": 0.2024,
+   "ece": 0.011,
+   "brier": 0.1209
+  },
+  "auc_diff_vs_logreg_95ci": [
+   0.09306959674424464,
+   0.10325822362354482
+  ],
+  "models": {
+   "Majority class": {
+    "n": 32464,
+    "positives": 6570,
+    "prevalence": 0.2024,
+    "threshold": 0.5,
+    "accuracy": 0.7976,
+    "balanced_accuracy": 0.5,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "roc_auc": 0.5,
+    "pr_auc_average_precision": 0.2024,
+    "flagged_share": 0.0,
+    "tn": 25894,
+    "fp": 0,
+    "fn": 6570,
+    "tp": 0
+   },
+   "LogReg Model B (team baseline)": {
+    "n": 32464,
+    "positives": 6570,
+    "prevalence": 0.2024,
+    "threshold": 0.5,
+    "accuracy": 0.6722,
+    "balanced_accuracy": 0.664,
+    "recall": 0.6502,
+    "precision": 0.3386,
+    "f1": 0.4453,
+    "roc_auc": 0.7238,
+    "pr_auc_average_precision": 0.3712,
+    "flagged_share": 0.3886,
+    "tn": 17551,
+    "fp": 8343,
+    "fn": 2298,
+    "tp": 4272
+   },
+   "Staff rule (flag obvious cases)": {
+    "n": 32464,
+    "positives": 6570,
+    "prevalence": 0.2024,
+    "threshold": 0.5,
+    "accuracy": 0.664,
+    "balanced_accuracy": 0.6054,
+    "recall": 0.507,
+    "precision": 0.3028,
+    "f1": 0.3792,
+    "roc_auc": 0.6054,
+    "pr_auc_average_precision": 0.2533,
+    "flagged_share": 0.3388,
+    "tn": 18225,
+    "fp": 7669,
+    "fn": 3239,
+    "tp": 3331
+   },
+   "Gradient boosting, no crowding": {
+    "n": 32464,
+    "positives": 6570,
+    "prevalence": 0.2024,
+    "threshold": 0.185,
+    "accuracy": 0.6886,
+    "balanced_accuracy": 0.7167,
+    "recall": 0.7638,
+    "precision": 0.3697,
+    "f1": 0.4982,
+    "roc_auc": 0.7902,
+    "pr_auc_average_precision": 0.5052,
+    "flagged_share": 0.4182,
+    "tn": 17337,
+    "fp": 8557,
+    "fn": 1552,
+    "tp": 5018
+   },
+   "Gradient boosting + crowding": {
+    "n": 32464,
+    "positives": 6570,
+    "prevalence": 0.2024,
+    "threshold": 0.2044,
+    "accuracy": 0.7311,
+    "balanced_accuracy": 0.7396,
+    "recall": 0.7539,
+    "precision": 0.4105,
+    "f1": 0.5315,
+    "roc_auc": 0.8217,
+    "pr_auc_average_precision": 0.5809,
+    "flagged_share": 0.3717,
+    "tn": 18780,
+    "fp": 7114,
+    "fn": 1617,
+    "tp": 4953
+   }
+  },
+  "thresholds": {
+   "Gradient boosting, no crowding": {
+    "flag": 0.185,
+    "high": 0.3799,
+    "oof_ece": 0.012,
+    "oof_brier": 0.1321
+   },
+   "Gradient boosting + crowding": {
+    "flag": 0.2044,
+    "high": 0.3186,
+    "oof_ece": 0.0096,
+    "oof_brier": 0.1232
+   }
+  },
+  "subgroups": {
+   "non_obvious": {
+    "LogReg Model B (team baseline)": {
+     "n": 21464,
+     "positives": 3239,
+     "prevalence": 0.1509,
+     "threshold": 0.5,
+     "accuracy": 0.7578,
+     "balanced_accuracy": 0.6265,
+     "recall": 0.4384,
+     "precision": 0.2959,
+     "f1": 0.3533,
+     "roc_auc": 0.7038,
+     "pr_auc_average_precision": 0.3023,
+     "flagged_share": 0.2236,
+     "tn": 14846,
+     "fp": 3379,
+     "fn": 1819,
+     "tp": 1420
+    },
+    "Gradient boosting, no crowding": {
+     "n": 21464,
+     "positives": 3239,
+     "prevalence": 0.1509,
+     "threshold": 0.185,
+     "accuracy": 0.7312,
+     "balanced_accuracy": 0.6824,
+     "recall": 0.6125,
+     "precision": 0.3053,
+     "f1": 0.4075,
+     "roc_auc": 0.7551,
+     "pr_auc_average_precision": 0.3453,
+     "flagged_share": 0.3027,
+     "tn": 13711,
+     "fp": 4514,
+     "fn": 1255,
+     "tp": 1984
+    },
+    "Gradient boosting + crowding": {
+     "n": 21464,
+     "positives": 3239,
+     "prevalence": 0.1509,
+     "threshold": 0.2044,
+     "accuracy": 0.7682,
+     "balanced_accuracy": 0.6994,
+     "recall": 0.6008,
+     "precision": 0.3457,
+     "f1": 0.4389,
+     "roc_auc": 0.786,
+     "pr_auc_average_precision": 0.3984,
+     "flagged_share": 0.2623,
+     "tn": 14542,
+     "fp": 3683,
+     "fn": 1293,
+     "tp": 1946
+    }
+   },
+   "obvious": {
+    "LogReg Model B (team baseline)": {
+     "n": 11000,
+     "positives": 3331,
+     "prevalence": 0.3028,
+     "threshold": 0.5,
+     "accuracy": 0.5052,
+     "balanced_accuracy": 0.6045,
+     "recall": 0.8562,
+     "precision": 0.3649,
+     "f1": 0.5117,
+     "roc_auc": 0.6696,
+     "pr_auc_average_precision": 0.4182,
+     "flagged_share": 0.7105,
+     "tn": 2705,
+     "fp": 4964,
+     "fn": 479,
+     "tp": 2852
+    },
+    "Gradient boosting, no crowding": {
+     "n": 11000,
+     "positives": 3331,
+     "prevalence": 0.3028,
+     "threshold": 0.185,
+     "accuracy": 0.6055,
+     "balanced_accuracy": 0.6918,
+     "recall": 0.9108,
+     "precision": 0.4287,
+     "f1": 0.583,
+     "roc_auc": 0.7904,
+     "pr_auc_average_precision": 0.6189,
+     "flagged_share": 0.6434,
+     "tn": 3626,
+     "fp": 4043,
+     "fn": 297,
+     "tp": 3034
+    },
+    "Gradient boosting + crowding": {
+     "n": 11000,
+     "positives": 3331,
+     "prevalence": 0.3028,
+     "threshold": 0.2044,
+     "accuracy": 0.6586,
+     "balanced_accuracy": 0.7277,
+     "recall": 0.9027,
+     "precision": 0.4671,
+     "f1": 0.6156,
+     "roc_auc": 0.8412,
+     "pr_auc_average_precision": 0.7141,
+     "flagged_share": 0.5853,
+     "tn": 4238,
+     "fp": 3431,
+     "fn": 324,
+     "tp": 3007
+    }
+   },
+   "adopted_only (analysis only)": {
+    "LogReg Model B (team baseline)": {
+     "n": 16460,
+     "positives": 5715,
+     "prevalence": 0.3472,
+     "threshold": 0.5,
+     "accuracy": 0.6883,
+     "balanced_accuracy": 0.6829,
+     "recall": 0.6654,
+     "precision": 0.5416,
+     "f1": 0.5972,
+     "roc_auc": 0.743,
+     "pr_auc_average_precision": 0.5915,
+     "flagged_share": 0.4266,
+     "tn": 7526,
+     "fp": 3219,
+     "fn": 1912,
+     "tp": 3803
+    },
+    "Gradient boosting, no crowding": {
+     "n": 16460,
+     "positives": 5715,
+     "prevalence": 0.3472,
+     "threshold": 0.185,
+     "accuracy": 0.7095,
+     "balanced_accuracy": 0.7243,
+     "recall": 0.7729,
+     "precision": 0.559,
+     "f1": 0.6488,
+     "roc_auc": 0.801,
+     "pr_auc_average_precision": 0.6957,
+     "flagged_share": 0.48,
+     "tn": 7261,
+     "fp": 3484,
+     "fn": 1298,
+     "tp": 4417
+    },
+    "Gradient boosting + crowding": {
+     "n": 16460,
+     "positives": 5715,
+     "prevalence": 0.3472,
+     "threshold": 0.2044,
+     "accuracy": 0.7358,
+     "balanced_accuracy": 0.7432,
+     "recall": 0.7675,
+     "precision": 0.5923,
+     "f1": 0.6686,
+     "roc_auc": 0.8278,
+     "pr_auc_average_precision": 0.7382,
+     "flagged_share": 0.4499,
+     "tn": 7726,
+     "fp": 3019,
+     "fn": 1329,
+     "tp": 4386
+    }
+   }
+  },
+  "risk_levels_test": {
+   "High": {
+    "n": 7671,
+    "long_stay_rate": 0.5041
+   },
+   "Low": {
+    "n": 20397,
+    "long_stay_rate": 0.0793
+   },
+   "Medium": {
+    "n": 4396,
+    "long_stay_rate": 0.247
+   }
+  }
+ },
+ "time": {
+  "train_rows": 138258,
+  "test_rows": 21036,
+  "train_prevalence": 0.1877,
+  "test_prevalence": 0.3024,
+  "calibration_test": {
+   "mean_predicted": 0.2543,
+   "observed_rate": 0.3024,
+   "ece": 0.0703,
+   "brier": 0.1933
+  },
+  "auc_diff_vs_logreg_95ci": [
+   0.05613705219007641,
+   0.06973144971447556
+  ],
+  "models": {
+   "Majority class": {
+    "n": 21036,
+    "positives": 6362,
+    "prevalence": 0.3024,
+    "threshold": 0.5,
+    "accuracy": 0.6976,
+    "balanced_accuracy": 0.5,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "roc_auc": 0.5,
+    "pr_auc_average_precision": 0.3024,
+    "flagged_share": 0.0,
+    "tn": 14674,
+    "fp": 0,
+    "fn": 6362,
+    "tp": 0
+   },
+   "LogReg Model B (team baseline)": {
+    "n": 21036,
+    "positives": 6362,
+    "prevalence": 0.3024,
+    "threshold": 0.5,
+    "accuracy": 0.5972,
+    "balanced_accuracy": 0.6035,
+    "recall": 0.6195,
+    "precision": 0.3944,
+    "f1": 0.4819,
+    "roc_auc": 0.6473,
+    "pr_auc_average_precision": 0.4098,
+    "flagged_share": 0.475,
+    "tn": 8622,
+    "fp": 6052,
+    "fn": 2421,
+    "tp": 3941
+   },
+   "Staff rule (flag obvious cases)": {
+    "n": 21036,
+    "positives": 6362,
+    "prevalence": 0.3024,
+    "threshold": 0.5,
+    "accuracy": 0.5798,
+    "balanced_accuracy": 0.5717,
+    "recall": 0.5512,
+    "precision": 0.3695,
+    "f1": 0.4424,
+    "roc_auc": 0.5717,
+    "pr_auc_average_precision": 0.3394,
+    "flagged_share": 0.4512,
+    "tn": 8689,
+    "fp": 5985,
+    "fn": 2855,
+    "tp": 3507
+   },
+   "Gradient boosting, no crowding": {
+    "n": 21036,
+    "positives": 6362,
+    "prevalence": 0.3024,
+    "threshold": 0.1913,
+    "accuracy": 0.6354,
+    "balanced_accuracy": 0.6439,
+    "recall": 0.6652,
+    "precision": 0.4331,
+    "f1": 0.5246,
+    "roc_auc": 0.7012,
+    "pr_auc_average_precision": 0.4806,
+    "flagged_share": 0.4645,
+    "tn": 9135,
+    "fp": 5539,
+    "fn": 2130,
+    "tp": 4232
+   },
+   "Gradient boosting + crowding": {
+    "n": 21036,
+    "positives": 6362,
+    "prevalence": 0.3024,
+    "threshold": 0.1935,
+    "accuracy": 0.6216,
+    "balanced_accuracy": 0.6528,
+    "recall": 0.7315,
+    "precision": 0.4268,
+    "f1": 0.5391,
+    "roc_auc": 0.7097,
+    "pr_auc_average_precision": 0.4802,
+    "flagged_share": 0.5184,
+    "tn": 8423,
+    "fp": 6251,
+    "fn": 1708,
+    "tp": 4654
+   }
+  },
+  "thresholds": {
+   "Gradient boosting, no crowding": {
+    "flag": 0.1913,
+    "high": 0.3836,
+    "oof_ece": 0.0105,
+    "oof_brier": 0.1236
+   },
+   "Gradient boosting + crowding": {
+    "flag": 0.1935,
+    "high": 0.3153,
+    "oof_ece": 0.0099,
+    "oof_brier": 0.1153
+   }
+  },
+  "subgroups": {
+   "non_obvious": {
+    "LogReg Model B (team baseline)": {
+     "n": 11544,
+     "positives": 2855,
+     "prevalence": 0.2473,
+     "threshold": 0.5,
+     "accuracy": 0.6782,
+     "balanced_accuracy": 0.5739,
+     "recall": 0.3674,
+     "precision": 0.3546,
+     "f1": 0.3609,
+     "roc_auc": 0.6241,
+     "pr_auc_average_precision": 0.36,
+     "flagged_share": 0.2562,
+     "tn": 6780,
+     "fp": 1909,
+     "fn": 1806,
+     "tp": 1049
+    },
+    "Gradient boosting, no crowding": {
+     "n": 11544,
+     "positives": 2855,
+     "prevalence": 0.2473,
+     "threshold": 0.1913,
+     "accuracy": 0.6798,
+     "balanced_accuracy": 0.6075,
+     "recall": 0.4644,
+     "precision": 0.3796,
+     "f1": 0.4178,
+     "roc_auc": 0.6735,
+     "pr_auc_average_precision": 0.4075,
+     "flagged_share": 0.3026,
+     "tn": 6522,
+     "fp": 2167,
+     "fn": 1529,
+     "tp": 1326
+    },
+    "Gradient boosting + crowding": {
+     "n": 11544,
+     "positives": 2855,
+     "prevalence": 0.2473,
+     "threshold": 0.1935,
+     "accuracy": 0.6633,
+     "balanced_accuracy": 0.6382,
+     "recall": 0.5884,
+     "precision": 0.3825,
+     "f1": 0.4636,
+     "roc_auc": 0.6962,
+     "pr_auc_average_precision": 0.4237,
+     "flagged_share": 0.3805,
+     "tn": 5977,
+     "fp": 2712,
+     "fn": 1175,
+     "tp": 1680
+    }
+   },
+   "obvious": {
+    "LogReg Model B (team baseline)": {
+     "n": 9492,
+     "positives": 3507,
+     "prevalence": 0.3695,
+     "threshold": 0.5,
+     "accuracy": 0.4987,
+     "balanced_accuracy": 0.5662,
+     "recall": 0.8246,
+     "precision": 0.4111,
+     "f1": 0.5487,
+     "roc_auc": 0.6151,
+     "pr_auc_average_precision": 0.4365,
+     "flagged_share": 0.7412,
+     "tn": 1842,
+     "fp": 4143,
+     "fn": 615,
+     "tp": 2892
+    },
+    "Gradient boosting, no crowding": {
+     "n": 9492,
+     "positives": 3507,
+     "prevalence": 0.3695,
+     "threshold": 0.1913,
+     "accuracy": 0.5814,
+     "balanced_accuracy": 0.6326,
+     "recall": 0.8286,
+     "precision": 0.4629,
+     "f1": 0.594,
+     "roc_auc": 0.6901,
+     "pr_auc_average_precision": 0.5234,
+     "flagged_share": 0.6614,
+     "tn": 2613,
+     "fp": 3372,
+     "fn": 601,
+     "tp": 2906
+    },
+    "Gradient boosting + crowding": {
+     "n": 9492,
+     "positives": 3507,
+     "prevalence": 0.3695,
+     "threshold": 0.1935,
+     "accuracy": 0.571,
+     "balanced_accuracy": 0.6284,
+     "recall": 0.848,
+     "precision": 0.4566,
+     "f1": 0.5936,
+     "roc_auc": 0.6878,
+     "pr_auc_average_precision": 0.5131,
+     "flagged_share": 0.6862,
+     "tn": 2446,
+     "fp": 3539,
+     "fn": 533,
+     "tp": 2974
+    }
+   },
+   "adopted_only (analysis only)": {
+    "LogReg Model B (team baseline)": {
+     "n": 13343,
+     "positives": 5887,
+     "prevalence": 0.4412,
+     "threshold": 0.5,
+     "accuracy": 0.6439,
+     "balanced_accuracy": 0.6422,
+     "recall": 0.6283,
+     "precision": 0.5906,
+     "f1": 0.6089,
+     "roc_auc": 0.6913,
+     "pr_auc_average_precision": 0.63,
+     "flagged_share": 0.4694,
+     "tn": 4892,
+     "fp": 2564,
+     "fn": 2188,
+     "tp": 3699
+    },
+    "Gradient boosting, no crowding": {
+     "n": 13343,
+     "positives": 5887,
+     "prevalence": 0.4412,
+     "threshold": 0.1913,
+     "accuracy": 0.6642,
+     "balanced_accuracy": 0.6652,
+     "recall": 0.6737,
+     "precision": 0.6078,
+     "f1": 0.6391,
+     "roc_auc": 0.7321,
+     "pr_auc_average_precision": 0.698,
+     "flagged_share": 0.489,
+     "tn": 4897,
+     "fp": 2559,
+     "fn": 1921,
+     "tp": 3966
+    },
+    "Gradient boosting + crowding": {
+     "n": 13343,
+     "positives": 5887,
+     "prevalence": 0.4412,
+     "threshold": 0.1935,
+     "accuracy": 0.666,
+     "balanced_accuracy": 0.6735,
+     "recall": 0.7372,
+     "precision": 0.5987,
+     "f1": 0.6608,
+     "roc_auc": 0.7362,
+     "pr_auc_average_precision": 0.6874,
+     "flagged_share": 0.5433,
+     "tn": 4547,
+     "fp": 2909,
+     "fn": 1547,
+     "tp": 4340
+    }
+   }
+  },
+  "risk_levels_test": {
+   "High": {
+    "n": 7074,
+    "long_stay_rate": 0.4902
+   },
+   "Low": {
+    "n": 10131,
+    "long_stay_rate": 0.1686
+   },
+   "Medium": {
+    "n": 3831,
+    "long_stay_rate": 0.3096
+   }
+  }
+ },
+ "final_model": {
+  "version": "1.0.0",
+  "threshold_flag": 0.2071,
+  "threshold_high": 0.3161,
+  "trained_on": {
+   "rows": 162320,
+   "positives": 32850,
+   "first_intake": "2013-10-01 07:51:00",
+   "last_intake": "2025-04-04 18:26:00",
+   "clean_data": "data/processed/pets_long_stay_clean.csv"
+  },
+  "params": {
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 127,
+   "min_samples_leaf": 20,
+   "max_iter": 400
+  },
+  "sklearn_version": "1.9.0",
+  "created_utc": "2026-11-19T01:05:49+00:00",
+  "oof_scores": {
+   "n": 162320,
+   "positives": 32850,
+   "prevalence": 0.2024,
+   "threshold": 0.2071,
+   "accuracy": 0.7341,
+   "balanced_accuracy": 0.738,
+   "recall": 0.7447,
+   "precision": 0.4129,
+   "f1": 0.5313,
+   "roc_auc": 0.818,
+   "pr_auc_average_precision": 0.5723,
+   "flagged_share": 0.365,
+   "tn": 94687,
+   "fp": 34783,
+   "fn": 8386,
+   "tp": 24464
+  },
+  "oof_risk_levels": {
+   "High": {
+    "n": 37908,
+    "long_stay_rate": 0.5
+   },
+   "Low": {
+    "n": 103073,
+    "long_stay_rate": 0.0814
+   },
+   "Medium": {
+    "n": 21339,
+    "long_stay_rate": 0.2582
+   }
+  }
+ }
+}
