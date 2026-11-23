@@ -5,13 +5,12 @@ The app must not read the raw or processed CSVs (they are not in git), so this
 script turns the cleaned data into one small JSON file that holds everything the
 app shows. It contains only counts and summary statistics, never individual records.
 
-  - dropdown values for the Predict screen (TEMPORARY simplification: rare breeds,
-    colors and intake conditions are merged into "Other" - see the thresholds
-    below; the final lists must match the model's categories once
-    src/features.py exists);
+  - dropdown values for the Predict screen (common breeds and colors as suggestions -
+    the app also accepts typed values; rare intake conditions are merged into "Other");
   - the age-unit conversion, checked against age_days in the cleaned data;
   - "similar past animals" statistics by animal type x age group x intake type x
-    intake condition, with coarser fallbacks for small groups;
+    intake condition, with coarser fallbacks for small groups (at least 30 intakes,
+    the same rule as the similar-animal statistics in models/similar_history.json);
   - Explore-screen statistics for every filter combination (animal type x age
     group x intake type): key facts, long-stay rate by group, and a
     length-of-stay histogram.
@@ -35,12 +34,14 @@ DATA_STATUS = "final cleaned data (PR #2)"
 
 LONG_STAY_DAYS = 30
 MIN_GROUP_N = 20          # statistics are shown only for groups with at least this many intakes
+SIMILAR_MIN_N = 30        # "similar past animals": same minimum as src/train_model.py uses
 
-# TEMPORARY dropdown simplification (to be replaced by the model's categories).
-BREED_MIN_N = 200         # per animal type; matches min_frequency in the logreg notebook
+# Suggested values in the Predict dropdowns. Breed and color also accept typed text (the
+# model takes any breed or color), so these lists only need the common values.
+BREED_MIN_N = 200         # per animal type
 COLOR_MIN_N = 200         # per animal type
 CONDITION_MIN_N = 100     # rarer conditions are merged into "Other"
-OTHER_BREED, OTHER_COLOR, OTHER_CONDITION = "Other breed", "Other color", "Other"
+OTHER_CONDITION = "Other"
 
 # Same conversion as age_to_days() in src/prepare_pet_data.py.
 UNIT_DAYS = {"day": 1, "week": 7, "month": 30.44, "year": 365.25}
@@ -86,10 +87,10 @@ def frequent(series, min_n):
     return [str(v) for v in vc[vc >= min_n].index]
 
 
-def summary(g):
+def summary(g, min_n=MIN_GROUP_N):
     """Key facts for one group, or None if the group is too small."""
     n = len(g)
-    if n < MIN_GROUP_N:
+    if n < min_n:
         return None
     return {
         "n": int(n),
@@ -130,10 +131,10 @@ def rates_by(g, col):
     return rows
 
 
-def keyed(g, cols):
+def keyed(g, cols, min_n=SIMILAR_MIN_N):
     out = {}
     for key, sub in g.groupby(cols, observed=True):
-        s = summary(sub)
+        s = summary(sub, min_n)
         if s:
             s["survival"] = survival(sub)
             out["|".join(str(k) for k in (key if isinstance(key, tuple) else (key,)))] = s
@@ -172,11 +173,19 @@ dropdowns = {
     "Sex upon Intake": frequent(df["Sex upon Intake"], MIN_GROUP_N),
     "Intake Type": intake_types,
     "Intake Condition": frequent(df["condition_simple"], 1),
-    "Breed": {t: frequent(g["Breed"], BREED_MIN_N) + [OTHER_BREED]
-              for t, g in df.groupby("Animal Type")},
-    "Color": {t: frequent(g["Color"], COLOR_MIN_N) + [OTHER_COLOR]
-              for t, g in df.groupby("Animal Type")},
+    "Breed": {t: frequent(g["Breed"], BREED_MIN_N) for t, g in df.groupby("Animal Type")},
+    "Color": {t: frequent(g["Color"], COLOR_MIN_N) for t, g in df.groupby("Animal Type")},
 }
+
+# "Sex upon intake = Unknown" note for the Predict screen: these animals are mostly
+# transferred out within hours, so a low risk there does not mean a quick adoption.
+unknown_sex = df[df["Sex upon Intake"] == "Unknown"]
+notes = {"sex_unknown": {
+    "n": int(len(unknown_sex)),
+    "long_stay_rate": round(float(unknown_sex["long_stay"].mean()), 4),
+    "within_1_day": round(float((unknown_sex["los_days"] < 1).mean()), 4),
+    "transfer_share": round(float((unknown_sex["outcome_type"] == "Transfer").mean()), 4),
+}}
 
 # Similar past animals: most specific level first; the app falls back when a group is small.
 similar = {
@@ -239,7 +248,8 @@ meta = {
     "settings": {
         "long_stay_days": LONG_STAY_DAYS,
         "min_group_n": MIN_GROUP_N,
-        "temporary_dropdowns": {"breed_min_n": BREED_MIN_N, "color_min_n": COLOR_MIN_N,
+        "similar_min_n": SIMILAR_MIN_N,
+        "dropdowns": {"breed_min_n": BREED_MIN_N, "color_min_n": COLOR_MIN_N,
                                 "condition_min_n": CONDITION_MIN_N},
         "hist_step_days": HIST_STEP,
         "hist_max_days": HIST_MAX,
@@ -255,6 +265,7 @@ meta = {
     "similar": similar,
     "explore": explore,
     "seasonal": seasonal,
+    "notes": notes,
 }
 
 os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
@@ -266,4 +277,5 @@ for col, v in dropdowns.items():
     print(f"  dropdown {col}: {sizes}")
 print("  similar groups:", {k: len(v) for k, v in similar.items()})
 print(f"  explore filter combinations: {len(explore)}")
+print("  sex unknown note:", notes["sex_unknown"])
 print(f"  seasonal heatmaps: {len(seasonal)}; partial years: {partial_years}")

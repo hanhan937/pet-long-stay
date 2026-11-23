@@ -109,22 +109,27 @@ The "still in the shelter" curves only include animals that have left, because i
 an outcome are not in the cleaned data. So they are not censoring-adjusted (Kaplan-Meier)
 estimates. The theme accent color is set in `.streamlit/config.toml`.
 
-**No model is connected yet.** The risk %, risk level and top factors are placeholders.
-"Similar past animals" and the Explore screen show real historical statistics.
+**Model.** The risk %, the Low/Medium/High level and the top factors come from the trained
+model in `models/` through `src/predict.py` (`predict_one` and `explain_one`, see
+`docs/model_interface.md`). The shelter-crowding inputs are optional; when they are left
+empty the model uses the typical value for the intake month, and the app says so. When sex
+is "Unknown", the app adds a note: most of these animals are transferred out within hours,
+so a low risk there does not mean a quick adoption.
 
-The app reads only `app/app_metadata.json`, which is committed, so it runs on a fresh clone
-without the data. The file holds only counts and summary statistics, no individual records.
-Rebuild it whenever the cleaned data changes:
+"Similar past animals" and the Explore screen are historical statistics from
+`app/app_metadata.json`, which is committed, so the app runs on a fresh clone without the
+data. The file holds only counts and summary statistics, no individual records. Rebuild it
+whenever the cleaned data changes:
 
 ```bash
 uv run python src/build_app_metadata.py
 ```
 
-The dropdown lists are **temporary**: rare breeds, colors and intake conditions are grouped
-as "Other" (the thresholds are at the top of `src/build_app_metadata.py`). They must be
-replaced by the model's categories once the shared feature code is agreed on. Intakes with a
-missing age (negative ages and "0 years") have no age group, so they appear only under
-"All" ages.
+The breed and color dropdowns list the common values and also accept typed text (the model
+takes any breed or color). Rare intake conditions are grouped as "Other". "Similar past
+animals" uses groups of at least 30 intakes, the same rule as the model's
+`models/similar_history.json`. Intakes with a missing age (negative ages and "0 years") have
+no age group, so they appear only under "All" ages in Explore.
 
 ## Folder structure
 

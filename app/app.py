@@ -9,13 +9,13 @@ Two screens:
   - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram,
     "still in the shelter" curve, seasonal heatmap and the trend by intake year.
 
-The app reads only app/app_metadata.json (built by src/build_app_metadata.py),
-never the data CSVs, so it runs on a fresh clone.
+The app reads app/app_metadata.json (historical statistics, built by
+src/build_app_metadata.py) and the committed model in models/ through src/predict.py
+(see docs/model_interface.md). It never reads the data CSVs, so it runs on a fresh clone.
 
-Status: NO MODEL IS CONNECTED YET. The risk percentage, risk level and top factors
-are placeholders. "Similar past animals" and the whole Explore screen are real
-historical statistics. The model will be plugged in once the team agrees on the
-shared feature code (src/features.py) and the saved model format.
+The risk percentage, risk level and top factors come from the model
+(predict_one / explain_one). "Similar past animals" and the Explore screen are
+historical statistics from the cleaned data.
 """
 
 import json
@@ -30,7 +30,11 @@ import streamlit as st
 # file): by then the page has already been sent to the browser, so the form appears first
 # and the import finishes while the user fills it in.
 
-META_PATH = Path(__file__).resolve().parent / "app_metadata.json"
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:    # `streamlit run app/app.py` puts only app/ on the path
+    sys.path.insert(0, str(ROOT))  # needed for `from src.predict import ...`
+META_PATH = ROOT / "app" / "app_metadata.json"
+MODEL_PATH = ROOT / "models" / "long_stay_model.joblib"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 # Allowed age per unit, matching how ages appear in the data. "0 years" is not
@@ -42,7 +46,17 @@ ALL = "All"
 SERIES = "#2a78d6"
 REFERENCE = "#52514e"          # reference lines and the "all animals" comparison curve
 SEQUENTIAL = ["#cde2fb", "#104281"]   # one hue, light -> dark (heatmap)
+TRACK = "#e8f1fd"              # unfilled meter track: a lighter step of the series hue
 ANIMAL_ICON = {"Dog": "🐶", "Cat": "🐱"}
+# Risk level badges: status color + icon + label, never color alone.
+LEVEL_BADGE = {"Low": ("green", ":material/check_circle:"),
+               "Medium": ("orange", ":material/error:"),
+               "High": ("red", ":material/warning:")}
+CROWDING_FIELDS = {        # model input -> form label (all optional)
+    "shelter_count": "Cats + dogs in the shelter now (incl. foster)",
+    "shelter_count_same": "Of the same species",
+    "intakes_prev_7d": "Cats + dogs taken in during the past 7 days",
+}
 MONTH_ABBR = [m[:3] for m in MONTHS]
 
 st.set_page_config(page_title="Shelter Long-Stay Risk", page_icon="🐾", layout="wide")
@@ -54,6 +68,46 @@ st.set_page_config(page_title="Shelter Long-Stay Risk", page_icon="🐾", layout
 def load_metadata(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+@st.cache_resource(show_spinner=False)
+def get_model():
+    """The model bundle from src/predict.py, loaded once per server (~3 s)."""
+    from src.predict import load_model
+    return load_model()
+
+
+@st.cache_data(show_spinner=False, max_entries=1000)
+def score(record_items):
+    """predict_one + explain_one for one intake (record given as sorted items so it hashes)."""
+    from src.predict import explain_one, predict_one
+    bundle = get_model()
+    record = dict(record_items)
+    result = predict_one(record, bundle)
+    result.pop("similar_animals", None)    # the app shows its own, with the stay curve
+    factors = []
+    if result["error"] is None:
+        try:
+            factors = explain_one(record, bundle)
+        except ValueError:                 # same validation as predict_one; nothing to explain
+            factors = []
+    return result, factors
+
+
+def model_record(inp):
+    """Map the form inputs to the field names of docs/model_interface.md."""
+    record = {
+        "Animal Type": inp["animal_type"], "age_days": inp["age_days"],
+        "Sex upon Intake": inp["sex"], "Breed": inp["breed"], "Color": inp["color"],
+        "Intake Type": inp["intake_type"], "Intake Condition": inp["intake_condition"],
+        "intake_month": inp["intake_month"],
+    }
+    record.update({k: v for k, v in inp["crowding"].items() if v is not None})
+    return record
+
+
+def fmt_pct(p):
+    return "<1%" if p < 0.005 else f"{p:.0%}"
 
 
 def age_in_days(number, unit, unit_days):
@@ -112,22 +166,31 @@ def predict_page():
                                             step=1, key=f"in_age_{age_unit}")
             sex = st.selectbox("Sex & spay/neuter", dd["Sex upon Intake"], key="in_sex")
             breed = st.selectbox("Breed", dd["Breed"][animal_type], key=f"in_breed_{animal_type}",
-                                 help="Most common breeds; others are grouped as "
-                                      "'Other breed' (temporary list).")
+                                 accept_new_options=True,
+                                 help="Most common breeds are listed. You can also type any "
+                                      "breed as written in the shelter system, e.g. "
+                                      "'Beagle Mix'.")
             color = st.selectbox("Color", dd["Color"][animal_type], key=f"in_color_{animal_type}",
-                                 help="Most common colors; others are grouped as "
-                                      "'Other color' (temporary list).")
+                                 accept_new_options=True,
+                                 help="Most common colors are listed. You can also type any "
+                                      "color, e.g. 'Black/White'.")
             intake_type = st.selectbox("Intake type", dd["Intake Type"], key="in_intake")
             intake_condition = st.selectbox("Intake condition", dd["Intake Condition"],
                                             key="in_condition")
             month_name = st.selectbox("Intake month", MONTHS, key="in_month")
+            with st.expander("Shelter crowding today (optional)"):
+                st.caption("Leave empty to use the typical value for the intake month.")
+                crowding = {k: st.number_input(label, min_value=0, max_value=5000, value=None,
+                                               step=1, key=f"in_{k}")
+                            for k, label in CROWDING_FIELDS.items()}
             clicked = st.button("Predict", type="primary", width="stretch")
 
     days = age_in_days(age_value, age_unit, meta["age"]["unit_days"])
     inputs = {
         "animal_type": animal_type, "age_days": days, "age_group": age_group(days, meta),
-        "sex": sex, "breed": breed, "color": color, "intake_type": intake_type,
-        "intake_condition": intake_condition, "intake_month": MONTHS.index(month_name) + 1,
+        "age_text": f"{age_value} {age_unit}", "sex": sex, "breed": breed, "color": color,
+        "intake_type": intake_type, "intake_condition": intake_condition,
+        "intake_month": MONTHS.index(month_name) + 1, "crowding": crowding,
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
@@ -141,25 +204,15 @@ def predict_page():
         elif shown != inputs:
             st.caption("⚠️ The inputs changed. Click **Predict** again to update the results.")
 
-        # Prediction card (placeholder until the model is connected)
-        with st.container(border=True):
-            p1, p2 = st.columns([3, 2])
-            with p1:
-                st.caption("Prediction")
-                st.markdown("## Long-stay risk: —")
-                st.caption(f"probability of staying longer than {days_limit} days")
-            with p2:
-                st.caption("Risk level")
-                st.markdown(":gray-badge[Low] :gray-badge[Medium] :gray-badge[High]")
-            st.warning("**Placeholder:** the model is not connected yet, so no risk is shown.")
+        result = factors = None
+        if shown is not None:
+            with st.spinner("Scoring..."):
+                result, factors = score(tuple(sorted(model_record(shown).items())))
+        prediction_card(shown, result, days_limit)
 
         f1, f2 = st.columns(2)
         with f1, st.container(border=True, height="stretch"):
-            st.markdown("**Top factors**")
-            st.caption("Placeholder: once the model is connected, this lists the three "
-                       "inputs that raise or lower this animal's risk the most.")
-            for k in range(1, 4):
-                st.markdown(f"- Factor {k} (—)")
+            top_factors(shown, result, factors)
         with f2, st.container(border=True, height="stretch"):
             st.markdown("**Similar past animals**")
             if shown is None:
@@ -176,7 +229,7 @@ def predict_page():
                                f"{stats['within_1_day']:.0%} left within 1 day.")
                     if fell_back:
                         st.caption("Fewer than "
-                                   f"{meta['settings']['min_group_n']} past intakes matched "
+                                   f"{meta['settings']['similar_min_n']} past intakes matched "
                                    "all four traits, so a broader group is shown.")
 
         if shown is not None and stats is not None:
@@ -201,7 +254,132 @@ def predict_page():
 
     if shown is not None:
         with st.expander("Inputs sent to the model (for debugging)"):
-            st.json(shown)
+            st.json({"record": model_record(shown), "result": result, "factors": factors})
+
+
+def prediction_card(shown, result, days_limit):
+    with st.container(border=True):
+        p1, p2 = st.columns([3, 2])
+        if shown is None or result["error"]:
+            with p1:
+                st.caption("Prediction")
+                st.markdown("## Long-stay risk: —")
+                st.caption(f"probability of staying longer than {days_limit} days")
+            with p2:
+                st.caption("Risk level")
+                st.markdown(":gray-badge[Low] :gray-badge[Medium] :gray-badge[High]")
+            if result is not None and result["error"]:
+                st.error(f"Could not score this intake: {result['error']}")
+            return
+
+        bundle = get_model()               # already loaded by score()
+        flag, high = bundle["threshold_flag"], bundle["threshold_high"]
+        p, level = result["long_stay_probability"], result["risk_level"]
+        t = shown["animal_type"]
+        everyone = meta["similar"]["type"].get(t)
+        with p1:
+            st.caption("Prediction")
+            st.markdown(f"## Long-stay risk: {fmt_pct(p)}")
+            st.caption(f"estimated probability of staying longer than {days_limit} days")
+        with p2:
+            st.caption("Risk level")
+            badges = []
+            for name, (color, icon) in LEVEL_BADGE.items():
+                badges.append(f":{color}-badge[{icon} {name}]" if name == level
+                              else f":gray-badge[{name}]")
+            st.markdown(" ".join(badges))
+        risk_meter(p, flag, high, everyone["long_stay_rate"] if everyone else None,
+                   f"all {t.lower()}s")
+        st.caption(
+            "Medium starts at the cut-off that best separates long from short stays; at High, "
+            f"about half of past animals scored that high stayed over {days_limit} days. "
+            "Trained on 2013-2025 intakes; in 2023-2024, when long stays "
+            "became more common, the model's probabilities ran low, so read the ranking "
+            "more than the exact number.")
+        if result["crowding_filled"]:
+            st.caption(":material/info: Shelter crowding not entered: the typical value for "
+                       f"{MONTHS[shown['intake_month'] - 1]} was used.")
+        if shown["sex"] == "Unknown":
+            note = meta["notes"]["sex_unknown"]
+            st.info(
+                f"**Sex unknown:** of {note['n']:,} past intakes with unknown sex, "
+                f"{note['transfer_share']:.0%} were transferred to another organization and "
+                f"{note['within_1_day']:.0%} left within a day. A low risk here usually means "
+                "a fast transfer, not a quick adoption.", icon=":material/info:")
+
+
+def risk_meter(p, flag, high, average, average_label):
+    """Probability as a filled bar on a 0-100% track, with the two level cut-offs
+    (labels below the bar) and the species average (label above it)."""
+    import altair as alt
+    import pandas as pd
+
+    # Vertical layout in pixels: average label (top), bar, cut-off labels (bottom).
+    bar_top, bar_bottom = 24, 40
+    pct = p * 100
+    bar = dict(y=alt.value(bar_top), y2=alt.value(bar_bottom))
+    track = alt.Chart(pd.DataFrame({"x0": [0], "x1": [100]})).mark_bar(
+        color=TRACK, cornerRadius=4).encode(
+        x=alt.X("x0:Q", scale=alt.Scale(domain=[0, 100]), axis=None), x2="x1:Q", **bar)
+    fill = alt.Chart(pd.DataFrame({"x0": [0], "x1": [max(pct, 0.8)], "p": [pct]})).mark_bar(
+        color=SERIES, cornerRadius=4).encode(
+        x="x0:Q", x2="x1:Q", **bar,
+        tooltip=[alt.Tooltip("p:Q", title="Long-stay risk (%)", format=".1f")])
+    # The two cut-offs are close, so the Medium label sits left of its line and the
+    # High label right of its line.
+    cuts = pd.DataFrame({"x": [flag * 100, high * 100],
+                         "label": [f"Medium from {flag:.0%}", f"High from {high:.0%}"],
+                         "align": ["right", "left"], "dx": [-4, 4]})
+    cut_rules = alt.Chart(cuts).mark_rule(color=REFERENCE, strokeDash=[3, 3],
+                                          strokeWidth=1.5).encode(
+        x="x:Q", y=alt.value(bar_top - 2), y2=alt.value(bar_bottom + 12),
+        tooltip=[alt.Tooltip("label:N", title="Risk level")])
+    cut_text = [alt.Chart(cuts.iloc[[k]]).mark_text(
+        align=cuts["align"][k], baseline="middle", dx=int(cuts["dx"][k]),
+        color="#52514e", fontSize=11).encode(x="x:Q", y=alt.value(bar_bottom + 8), text="label:N")
+        for k in range(len(cuts))]
+    layers = [track, fill, cut_rules, *cut_text]
+    if average is not None:
+        avg = pd.DataFrame({"x": [average * 100],
+                            "label": [f"Average for {average_label}: {average:.0%}"]})
+        layers.append(alt.Chart(avg).mark_rule(color="#0b0b0b", strokeWidth=2).encode(
+            x="x:Q", y=alt.value(bar_top - 12), y2=alt.value(bar_bottom + 2),
+            tooltip=[alt.Tooltip("label:N", title=" ")]))
+        layers.append(alt.Chart(avg).mark_text(align="left", baseline="middle", dx=4,
+                                               color="#0b0b0b", fontSize=11).encode(
+            x="x:Q", y=alt.value(bar_top - 10), text="label:N"))
+    st.altair_chart(alt.layer(*layers).properties(height=56).configure_view(stroke=None),
+                    width="stretch")
+
+
+FACTOR_VALUE = {
+    "age": lambda v, s: s["age_text"],
+    "shelter crowding": lambda v, s: f"{v:,.0f} animals in the shelter",
+}
+
+
+def top_factors(shown, result, factors):
+    st.markdown("**Top factors**")
+    if shown is None:
+        st.caption("Shown after you click Predict.")
+        return
+    if result["error"]:
+        st.caption("Not available for this input.")
+        return
+    if not factors:
+        st.caption("None of the inputs raises this animal's risk above that of a typical "
+                   "intake (2-year-old neutered male stray in Normal condition, usual "
+                   "crowding for the month).")
+        return
+    for f in factors:
+        value = FACTOR_VALUE.get(f["input"], lambda v, s: v)(f["value"], shown)
+        pts = f["raises_probability_by"] * 100
+        pts_text = f"{pts:.1f}" if pts < 10 else f"{pts:.0f}"
+        st.markdown(f"- **{f['input'].capitalize()}**: {value} (+{pts_text} points)")
+    st.caption("How much each input raises the risk compared with a typical intake "
+               "(2-year-old neutered male stray in Normal condition, usual crowding). "
+               "This describes the model, not the causes of long stays, and is "
+               "approximate because inputs interact.")
 
 
 def explore_page():
@@ -300,10 +478,10 @@ def group_rate_chart(rows, dim, s, days_limit):
 
 
 def survival_chart(curves, days_limit, height):
+    """Lines of 'share still in the shelter' vs day, with a hover crosshair."""
     import altair as alt
     import pandas as pd
 
-    """Lines of 'share still in the shelter' vs day, with a hover crosshair."""
     frames = []
     for label, values, _ in curves:
         frames.append(pd.DataFrame({"day": range(len(values)), "pct": [v * 100 for v in values],
@@ -450,6 +628,10 @@ if not META_PATH.exists():
              "`uv run python src/prepare_pet_data.py`, then "
              "`uv run python src/build_app_metadata.py`.")
     st.stop()
+if not MODEL_PATH.exists():
+    st.error("Model not found (`models/long_stay_model.joblib`). It is committed in git; "
+             "to rebuild it, see the Model section of the README.")
+    st.stop()
 meta = load_metadata(META_PATH)
 
 # Streamlit drops the state of widgets that are not drawn in a run, which would reset
@@ -479,8 +661,10 @@ st.caption(
     "Historical statistics and model estimates do not replace the judgment of shelter staff."
 )
 
-# Preload the chart libraries after the page has been drawn (first run only; afterwards
-# they are already in sys.modules and this is a no-op).
+# Preload the chart libraries and the model after the page has been drawn (first run
+# only; afterwards they are cached and this is a no-op), so the first Predict is fast.
 if "altair" not in sys.modules:
     import altair  # noqa: F401
     import pandas  # noqa: F401
+if MODEL_PATH.exists():
+    get_model()
