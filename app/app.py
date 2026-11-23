@@ -309,6 +309,11 @@ def prediction_card(shown, result, days_limit):
 
 
 def risk_meter(p, flag, high, average, average_label):
+    draw(risk_meter_spec(p, flag, high, average, average_label))
+
+
+@st.cache_data(show_spinner=False, max_entries=1000)
+def risk_meter_spec(p, flag, high, average, average_label):
     """Probability as a filled bar on a 0-100% track, with the two level cut-offs
     (labels below the bar) and the species average (label above it)."""
     import altair as alt
@@ -348,8 +353,7 @@ def risk_meter(p, flag, high, average, average_label):
         layers.append(alt.Chart(avg).mark_text(align="left", baseline="middle", dx=4,
                                                color="#0b0b0b", fontSize=11).encode(
             x="x:Q", y=alt.value(bar_top - 10), text="label:N"))
-    st.altair_chart(alt.layer(*layers).properties(height=56).configure_view(stroke=None),
-                    width="stretch")
+    return alt.layer(*layers).properties(height=56).configure_view(stroke=None).to_dict()
 
 
 FACTOR_VALUE = {
@@ -443,10 +447,33 @@ def explore_page():
         trend_chart(s["by_year"], partial, days_limit)
 
 
-def group_rate_chart(rows, dim, s, days_limit):
+# Charts are built with Altair, but Altair validates every spec against the Vega-Lite JSON
+# schema, which took ~0.3 s per Explore run. So each *_spec function returns the finished
+# spec as a plain dict and is cached by its inputs; draw() sends that dict straight to
+# st.vega_lite_chart. A page switch or a repeated filter then skips Altair entirely.
+def draw(spec):
+    st.vega_lite_chart(spec, width="stretch")
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def group_rate_spec(rows, dim, order, overall_rate, days_limit):
     import altair as alt
     import pandas as pd
 
+    bars = alt.Chart(rows).mark_bar(color=SERIES, cornerRadiusEnd=4, size=14).encode(
+        y=alt.Y("label:N", sort=list(order), title=None,
+                axis=alt.Axis(labelOverlap=False, labelLimit=220)),
+        x=alt.X("rate_pct:Q", title=f"% staying > {days_limit} days"),
+        tooltip=[alt.Tooltip("label:N", title=dim),
+                 alt.Tooltip("rate_pct:Q", title="Long-stay rate (%)", format=".1f"),
+                 alt.Tooltip("n:Q", title="Intakes", format=",")],
+    )
+    ref = alt.Chart(pd.DataFrame({"x": [overall_rate * 100]})).mark_rule(
+        color=REFERENCE, strokeDash=[4, 4], strokeWidth=1.5).encode(x="x:Q")
+    return (bars + ref).properties(height=max(180, 36 * len(rows))).to_dict()
+
+
+def group_rate_chart(rows, dim, s, days_limit):
     rows["rate_pct"] = rows["long_stay_rate"] * 100
     if dim == "Intake month":
         rows["label"] = rows["value"].map(lambda m: MONTHS[int(m) - 1][:3])
@@ -459,34 +486,36 @@ def group_rate_chart(rows, dim, s, days_limit):
         order = list(rows.sort_values("long_stay_rate", ascending=False)["label"])
     st.caption(f"Share staying longer than {days_limit} days. "
                f"Dashed line: {s['long_stay_rate']:.1%} for the whole selection.")
-    bars = alt.Chart(rows).mark_bar(color=SERIES, cornerRadiusEnd=4, size=14).encode(
-        y=alt.Y("label:N", sort=order, title=None,
-                axis=alt.Axis(labelOverlap=False, labelLimit=220)),
-        x=alt.X("rate_pct:Q", title=f"% staying > {days_limit} days"),
-        tooltip=[alt.Tooltip("label:N", title=dim),
-                 alt.Tooltip("rate_pct:Q", title="Long-stay rate (%)", format=".1f"),
-                 alt.Tooltip("n:Q", title="Intakes", format=",")],
-    )
-    ref = alt.Chart(pd.DataFrame({"x": [s["long_stay_rate"] * 100]})).mark_rule(
-        color=REFERENCE, strokeDash=[4, 4], strokeWidth=1.5).encode(x="x:Q")
-    st.altair_chart((bars + ref).properties(height=max(180, 36 * len(rows))),
-                    width="stretch")
+    draw(group_rate_spec(rows[["label", "rate_pct", "n"]], dim, order, s["long_stay_rate"],
+                         days_limit))
     with st.expander("Show as table"):
         st.dataframe(rows[["label", "rate_pct", "n"]].rename(columns={
             "label": dim, "rate_pct": "Long-stay rate (%)", "n": "Intakes"}).round(1),
             hide_index=True, width="stretch")
 
 
+def survival_frame(curves):
+    import pandas as pd
+    return pd.concat([pd.DataFrame({"day": range(len(values)), "pct": [v * 100 for v in values],
+                                    "series": label}) for label, values, _ in curves])
+
+
 def survival_chart(curves, days_limit, height):
     """Lines of 'share still in the shelter' vs day, with a hover crosshair."""
+    draw(survival_spec(curves, days_limit, height))
+    with st.expander("Show as table"):
+        data = survival_frame(curves)
+        wide = data[data["day"] % 5 == 0].pivot(index="day", columns="series", values="pct")
+        st.dataframe(wide[[c[0] for c in curves]].round(1).reset_index(), hide_index=True,
+                     width="stretch")
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def survival_spec(curves, days_limit, height):
     import altair as alt
     import pandas as pd
 
-    frames = []
-    for label, values, _ in curves:
-        frames.append(pd.DataFrame({"day": range(len(values)), "pct": [v * 100 for v in values],
-                                    "series": label}))
-    data = pd.concat(frames)
+    data = survival_frame(curves)
     labels = [c[0] for c in curves]
     color = alt.Color("series:N", scale=alt.Scale(domain=labels, range=[c[2] for c in curves]),
                       legend=alt.Legend(orient="bottom", title=None) if len(curves) > 1 else None)
@@ -515,16 +544,11 @@ def survival_chart(curves, days_limit, height):
         x="x:Q", y="y0:Q")
     note = alt.Chart(label).mark_text(align="left", dx=6, color="#0b0b0b", fontSize=12,
                                       fontWeight="bold").encode(x="x:Q", y="y:Q", text="t:N")
-    st.altair_chart((lines + threshold + cross + hit + dots + marker + note).properties(
-        height=height),
-                    width="stretch")
-    with st.expander("Show as table"):
-        wide = data[data["day"] % 5 == 0].pivot(index="day", columns="series", values="pct")
-        st.dataframe(wide[labels].round(1).reset_index(), hide_index=True, width="stretch")
+    return (lines + threshold + cross + hit + dots + marker + note).properties(
+        height=height).to_dict()
 
 
 def seasonal_heatmap(rows_by_age, days_limit):
-    import altair as alt
     import pandas as pd
 
     records = [{"age": age, "month": MONTH_ABBR[int(r["value"]) - 1], "rate_pct":
@@ -535,6 +559,18 @@ def seasonal_heatmap(rows_by_age, days_limit):
         return
     data = pd.DataFrame(records)
     order = list(rows_by_age)
+    draw(seasonal_spec(data, order, days_limit))
+    with st.expander("Show as table"):
+        wide = data.pivot(index="age", columns="month", values="rate_pct")
+        wide = wide.reindex(index=[a for a in order if a in wide.index],
+                            columns=[m for m in MONTH_ABBR if m in wide.columns])
+        st.dataframe(wide.round(1), width="stretch")
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def seasonal_spec(data, order, days_limit):
+    import altair as alt
+
     chart = alt.Chart(data).mark_rect(stroke="#ffffff", strokeWidth=2, cornerRadius=3).encode(
         x=alt.X("month:N", sort=MONTH_ABBR, title=None, axis=alt.Axis(labelAngle=0)),
         y=alt.Y("age:N", sort=order, title=None, axis=alt.Axis(labelLimit=160)),
@@ -545,16 +581,10 @@ def seasonal_heatmap(rows_by_age, days_limit):
                  alt.Tooltip("rate_pct:Q", title="Long-stay rate (%)", format=".1f"),
                  alt.Tooltip("n:Q", title="Intakes", format=",")],
     )
-    st.altair_chart(chart.properties(height=300), width="stretch")
-    with st.expander("Show as table"):
-        wide = data.pivot(index="age", columns="month", values="rate_pct")
-        wide = wide.reindex(index=[a for a in order if a in wide.index],
-                            columns=[m for m in MONTH_ABBR if m in wide.columns])
-        st.dataframe(wide.round(1), width="stretch")
+    return chart.properties(height=300).to_dict()
 
 
 def trend_chart(by_year, partial_years, days_limit):
-    import altair as alt
     import pandas as pd
 
     data = pd.DataFrame([r for r in by_year if r["year"] not in partial_years])
@@ -563,6 +593,18 @@ def trend_chart(by_year, partial_years, days_limit):
         return
     data["rate_pct"] = data["long_stay_rate"] * 100
     data["year_str"] = data["year"].astype(str)
+    draw(trend_spec(data, days_limit))
+    with st.expander("Show as table"):
+        st.dataframe(data[["year_str", "rate_pct", "n"]].rename(columns={
+            "year_str": "Year", "rate_pct": "Long-stay rate (%)", "n": "Intakes"}).round(1),
+            hide_index=True, width="stretch")
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def trend_spec(data, days_limit):
+    import altair as alt
+    import pandas as pd
+
     hover = alt.selection_point(fields=["year"], nearest=True, on="pointerover", empty=False,
                                 clear="pointerout")
     base = alt.Chart(data).encode(
@@ -582,15 +624,10 @@ def trend_chart(by_year, partial_years, days_limit):
             x="year:O"))
         layers.append(alt.Chart(mark).mark_text(align="left", dx=6, y=8, color="#52514e",
                                                 fontSize=11).encode(x="year:O", text="label:N"))
-    st.altair_chart(alt.layer(*layers).properties(height=260), width="stretch")
-    with st.expander("Show as table"):
-        st.dataframe(data[["year_str", "rate_pct", "n"]].rename(columns={
-            "year_str": "Year", "rate_pct": "Long-stay rate (%)", "n": "Intakes"}).round(1),
-            hide_index=True, width="stretch")
+    return alt.layer(*layers).properties(height=260).to_dict()
 
 
 def length_of_stay_chart(s, days_limit):
-    import altair as alt
     import pandas as pd
 
     st.markdown("**Length-of-stay distribution (days)**")
@@ -603,6 +640,18 @@ def length_of_stay_chart(s, days_limit):
     over = s["histogram"]["over_max"]
     st.caption(f"Dashed line: {days_limit}-day threshold. "
                f"{over:,} stays longer than {top} days ({over / s['n']:.1%}) are not shown.")
+    draw(length_of_stay_spec(hist, step, top, days_limit))
+    with st.expander("Show as table"):
+        st.dataframe(hist[["range", "count"]].rename(
+            columns={"range": "Stay", "count": "Intakes"}), hide_index=True,
+            width="stretch")
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def length_of_stay_spec(hist, step, top, days_limit):
+    import altair as alt
+    import pandas as pd
+
     bars = alt.Chart(hist).mark_bar(color=SERIES, cornerRadiusTopLeft=4,
                                     cornerRadiusTopRight=4).encode(
         x=alt.X("x0:Q", title="Days in shelter", scale=alt.Scale(domain=[0, top]),
@@ -615,11 +664,7 @@ def length_of_stay_chart(s, days_limit):
     )
     ref = alt.Chart(pd.DataFrame({"x": [days_limit]})).mark_rule(
         color=REFERENCE, strokeDash=[4, 4], strokeWidth=1.5).encode(x="x:Q")
-    st.altair_chart((bars + ref).properties(height=300), width="stretch")
-    with st.expander("Show as table"):
-        st.dataframe(hist[["range", "count"]].rename(
-            columns={"range": "Stay", "count": "Intakes"}), hide_index=True,
-            width="stretch")
+    return (bars + ref).properties(height=300).to_dict()
 
 
 # ----------------------------------------------------------------------
