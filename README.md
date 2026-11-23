@@ -100,6 +100,12 @@ The layout follows the proposal Section 5 sketch:
   Low/Medium/High), top factors, and similar past animals (same type, age group, intake type
   and condition: median stay and share staying more than 30 days), plus a "how long similar
   animals stayed" curve compared with all cats or dogs.
+- **Weekly list** (added after the sketch, for the weekly ranking use case): upload a CSV of
+  intakes, one row per animal (column names as in `docs/model_interface.md`; an Austin Animal
+  Center intake export works as is), or try the built-in sample of made-up rows. The model
+  ranks them by long-stay risk (`predict_batch`), the top N are marked for promotion / foster
+  slots, rows that cannot be scored are listed with the reason, and the ranking can be
+  downloaded as CSV. Up to 5,000 rows per file.
 - **Explore**: filters for animal type, age group and intake type; key facts; long-stay rate
   by group; length-of-stay histogram with the 30-day threshold; a "still in the shelter after
   X days" curve; a seasonal heatmap (intake month x age group); and the long-stay rate by intake

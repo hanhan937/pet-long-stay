@@ -3,9 +3,12 @@
 Run from the repo root:
     uv run streamlit run app/app.py
 
-Two screens:
+Three screens:
   - Predict: intake form on the left; prediction card, top factors and similar
     past animals on the right.
+  - Weekly list: upload a CSV of intakes (or use the made-up sample); the model ranks
+    them by long-stay risk (predict_batch), marks the top N for promotion / foster
+    slots, lists rows it could not score, and offers the ranking as a CSV download.
   - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram,
     "still in the shelter" curve, seasonal heatmap and the trend by intake year.
 
@@ -52,6 +55,40 @@ ANIMAL_ICON = {"Dog": "🐶", "Cat": "🐱"}
 LEVEL_BADGE = {"Low": ("green", ":material/check_circle:"),
                "Medium": ("orange", ":material/error:"),
                "High": ("red", ":material/warning:")}
+LEVEL_TEXT = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "🟢 Low"}   # icon + label
+WEEKLY_MAX_ROWS = 5000
+# Weekly list: columns of the template / sample file (names from docs/model_interface.md).
+WEEKLY_COLUMNS = ["Animal ID", "Animal Type", "Age upon Intake", "Sex upon Intake", "Breed",
+                  "Color", "Intake Type", "Intake Condition", "intake_time", "shelter_count",
+                  "shelter_count_same", "intakes_prev_7d"]
+# Made-up example rows (not real animals) to try the Weekly list without a file. The last
+# two rows are invalid on purpose, to show how errors are reported.
+WEEKLY_SAMPLE = [
+    ["DEMO-01", "Dog", "3 years", "Intact Male", "Pit Bull Mix", "Brown/White", "Stray",
+     "Normal", "2025-03-03 10:15", 980, 520, 310],
+    ["DEMO-02", "Cat", "3 weeks", "Unknown", "Domestic Shorthair", "Brown Tabby", "Stray",
+     "Nursing", "2025-03-03 14:40", 980, 455, 310],
+    ["DEMO-03", "Dog", "10 years", "Neutered Male", "Labrador Retriever Mix", "Black",
+     "Owner Surrender", "Aged", "2025-03-04 09:05", "", "", ""],
+    ["DEMO-04", "Cat", "2 years", "Spayed Female", "Domestic Shorthair", "Calico",
+     "Owner Surrender", "Normal", "2025-03-04 16:30", 990, 460, 305],
+    ["DEMO-05", "Dog", "6 months", "Intact Female", "Chihuahua Shorthair Mix", "Tan",
+     "Stray", "Normal", "2025-03-05 11:20", "", "", ""],
+    ["DEMO-06", "Dog", "5 years", "Neutered Male", "German Shepherd", "Black/Tan",
+     "Stray", "Injured", "2025-03-05 13:45", 1001, 531, 298],
+    ["DEMO-07", "Cat", "", "Intact Male", "Domestic Medium Hair", "Gray", "Stray",
+     "Sick", "2025-03-06 08:50", "", "", ""],
+    ["DEMO-08", "Dog", "2 years", "Spayed Female", "American Staffordshire Terrier",
+     "Blue/White", "Public Assist", "Normal", "2025-03-06 15:10", "", "", ""],
+    ["DEMO-09", "Cat", "8 months", "Neutered Male", "Siamese Mix", "Seal Point",
+     "Abandoned", "Normal", "2025-03-07 10:00", "", "", ""],
+    ["DEMO-10", "Dog", "1 years", "Intact Male", "Beagle Mix", "Tricolor", "Stray",
+     "Normal", "2025-03-08 12:30", "", "", ""],
+    ["DEMO-11", "Rabbit", "1 years", "Intact Female", "Lop Ear", "White", "Stray",
+     "Normal", "2025-03-08 13:00", "", "", ""],
+    ["DEMO-12", "Dog", "4 years", "Neutered Male", "Boxer Mix", "Brindle", "Stray",
+     "Normal", "", "", "", ""],
+]
 CROWDING_FIELDS = {        # model input -> form label (all optional)
     "shelter_count": "Cats + dogs in the shelter now (incl. foster)",
     "shelter_count_same": "Of the same species",
@@ -386,6 +423,180 @@ def top_factors(shown, result, factors):
                "approximate because inputs interact.")
 
 
+def weekly_csv(rows):
+    import pandas as pd
+    return pd.DataFrame(rows, columns=WEEKLY_COLUMNS).to_csv(index=False).encode("utf-8")
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def score_batch(data):
+    """Read an uploaded CSV and rank it with predict_batch.
+
+    Returns (scored, failed, message): scored and failed are DataFrames in upload terms
+    (the original Animal ID and a few input columns for context), message is a
+    file-level error (unreadable file, too many rows, missing columns) or None.
+    """
+    import io
+
+    import pandas as pd
+    from src.predict import ALIASES, predict_batch
+
+    raw = None
+    for encoding in ["utf-8-sig", "latin-1"]:
+        try:
+            raw = pd.read_csv(io.BytesIO(data), dtype=str, skipinitialspace=True,
+                              encoding=encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+        except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+            return None, None, f"The file could not be read as CSV ({e})."
+    if raw is None:
+        return None, None, "The file could not be read as CSV (unknown text encoding)."
+    raw.columns = [str(c).strip() for c in raw.columns]
+    if len(raw) == 0:
+        return None, None, "The file has no rows."
+    if len(raw) > WEEKLY_MAX_ROWS:
+        return None, None, (f"The file has {len(raw):,} rows; the limit is "
+                            f"{WEEKLY_MAX_ROWS:,}. Split it into smaller files.")
+
+    def column(canon):          # the uploaded column for a field, under any accepted name
+        return next((c for c in ALIASES.get(canon, [canon]) if c in raw.columns), None)
+
+    id_col = column("Animal ID")
+    ids = [(str(v).strip() if id_col and pd.notna(v) and str(v).strip() else f"row {i + 1}")
+           for i, v in enumerate(raw[id_col] if id_col else [None] * len(raw))]
+    # predict_batch sorts its output, so give each row a private ID to map results back
+    # to the uploaded row (repeated Animal IDs are separate intakes).
+    work = raw.copy()
+    work["Animal ID"] = [f"__row{i}" for i in range(len(raw))]
+    try:
+        out = predict_batch(work, get_model())
+    except ValueError as e:                        # a required column is missing
+        return None, None, str(e)
+    rows = out["Animal ID"].str.removeprefix("__row").astype(int).to_numpy()
+
+    table = pd.DataFrame({
+        "Rank": out["rank"],
+        "Animal ID": [ids[r] for r in rows],
+        "Risk %": out["long_stay_probability"] * 100,
+        "Level": out["risk_level"].map(LEVEL_TEXT),
+        "Upload row": rows + 1,
+    })
+    for canon, label in [("Animal Type", "Type"), ("Age upon Intake", "Age"),
+                         ("Sex upon Intake", "Sex"), ("Breed", "Breed"),
+                         ("Intake Type", "Intake type"), ("Intake Condition", "Condition")]:
+        c = column(canon) or (column("age_days") if canon == "Age upon Intake" else None)
+        if c:
+            table[label] = raw[c].to_numpy()[rows]
+    if "Age" in table:
+        table["Age"] = table["Age"].fillna("unknown")
+    table["Crowding filled"] = out["crowding_filled"].to_numpy()
+    table["Notes"] = out["warnings"].to_numpy()
+    table["Error"] = out["error"].to_numpy()
+    ok = table["Error"].isna()
+    return table[ok].reset_index(drop=True), table[~ok].reset_index(drop=True), None
+
+
+def weekly_page():
+    days_limit = meta["settings"]["long_stay_days"]
+    st.markdown("**Weekly list: rank this week's intakes by long-stay risk**")
+    st.caption("Upload a CSV with one row per intake. Columns and accepted values are in "
+               "`docs/model_interface.md`; an Austin Animal Center intake export works as is. "
+               "The shelter-crowding columns are optional.")
+
+    c1, c2, c3 = st.columns([4, 1, 1], vertical_alignment="center")
+    upload = c1.file_uploader("Intake CSV", type=["csv"], key="weekly_upload",
+                              label_visibility="collapsed")
+    c2.download_button("Download template", weekly_csv(WEEKLY_SAMPLE[:2]),
+                       file_name="weekly_intakes_template.csv", mime="text/csv",
+                       width="stretch", icon=":material/download:")
+    sample = c3.button("Use sample data", width="stretch", icon=":material/science:")
+    # The uploader's state is dropped when another screen is shown, so the file itself is
+    # kept in session_state; a new upload or the sample button replaces it.
+    if upload is not None and upload.file_id != st.session_state.get("weekly_file_id"):
+        st.session_state["weekly_file_id"] = upload.file_id
+        st.session_state["weekly_source"] = (upload.name, upload.getvalue())
+    if sample:
+        st.session_state["weekly_source"] = ("sample data (12 made-up rows)",
+                                             weekly_csv(WEEKLY_SAMPLE))
+        st.session_state["wl_slots"] = 3      # fewer slots than animals, to show the cut
+    source = st.session_state.get("weekly_source")
+    if source is None:
+        st.info("Upload this week's intakes, or click **Use sample data** to try it.")
+        return
+
+    name, data = source
+    with st.spinner("Scoring..."):
+        scored, failed, message = score_batch(data)
+    if message:
+        st.error(f"**{name}**: {message}")
+        return
+    st.caption(f"Showing: **{name}**")
+
+    n_ok = len(scored)
+    counts = scored["Level"].value_counts()
+    with st.container(border=True):
+        k = st.columns(5)
+        k[0].metric("Intakes scored", f"{n_ok:,}")
+        for col, level in zip(k[1:4], ["High", "Medium", "Low"]):
+            col.metric(LEVEL_TEXT[level], f"{counts.get(LEVEL_TEXT[level], 0):,}")
+        k[4].metric("Could not score", f"{len(failed):,}")
+
+    if n_ok:
+        st.session_state.setdefault("wl_slots", min(10, n_ok))
+        if st.session_state["wl_slots"] > n_ok:              # kept from a larger file
+            st.session_state["wl_slots"] = n_ok
+        s1, s2 = st.columns([1, 3], vertical_alignment="bottom")
+        slots = s1.number_input("Promotion / foster slots this week", min_value=0,
+                                max_value=n_ok, step=1, key="wl_slots")
+        s2.caption(f"The {slots} highest-risk intakes are marked. Risk = estimated probability "
+                   f"of staying longer than {days_limit} days.")
+        view = scored.copy()
+        view.insert(1, "Slot", view["Rank"] <= slots)
+        st.dataframe(
+            view.drop(columns=["Error"]), hide_index=True, width="stretch",
+            column_config={
+                "Rank": st.column_config.NumberColumn(width="small"),
+                "Slot": st.column_config.CheckboxColumn(width="small",
+                                                        help="Within this week's slots"),
+                "Risk %": st.column_config.ProgressColumn(min_value=0, max_value=100,
+                                                          format="%.0f%%"),
+                "Upload row": st.column_config.NumberColumn(width="small"),
+                "Crowding filled": st.column_config.CheckboxColumn(
+                    help="No crowding numbers given; the typical value for the month was used"),
+            })
+        notes = []
+        filled = int(scored["Crowding filled"].sum())
+        if filled:
+            notes.append(f"{filled:,} of {n_ok:,} rows had no shelter-crowding numbers; the "
+                         "typical value for the intake month was used.")
+        if "Sex" in scored and (scored["Sex"].fillna("").str.strip().isin(["", "Unknown"])).any():
+            note = meta["notes"]["sex_unknown"]
+            notes.append(f"Rows with unknown sex score low mostly because such animals are "
+                         f"usually transferred out fast ({note['transfer_share']:.0%} of past "
+                         "cases), not adopted.")
+        notes.append("Trained on 2013-2025 intakes; when long stays became more common "
+                     "(2023-2024) the probabilities ran low, so the order is more reliable "
+                     "than the exact percentages.")
+        for n in notes:
+            st.caption(f":material/info: {n}")
+
+    if len(failed):
+        with st.container(border=True):
+            st.markdown(f"**Could not score {len(failed):,} row(s)**")
+            st.dataframe(failed[["Upload row", "Animal ID", "Error"]], hide_index=True,
+                         width="stretch")
+
+    result = scored.assign(**{"Slot": scored["Rank"] <= (slots if n_ok else 0)})
+    import pandas as pd
+    st.download_button(
+        "Download ranked list (CSV)",
+        pd.concat([result, failed]).to_csv(index=False).encode("utf-8"),
+        file_name="weekly_long_stay_ranking.csv", mime="text/csv",
+        icon=":material/download:")
+
+
 def explore_page():
     days_limit = meta["settings"]["long_stay_days"]
     st.markdown("**Filters**")
@@ -683,17 +894,20 @@ meta = load_metadata(META_PATH)
 # the Predict inputs after a visit to Explore (and vice versa). Re-assigning the
 # keys at the top of each run keeps them.
 for k in list(st.session_state):
-    if k.startswith(("in_", "ex_")):
+    if k.startswith(("in_", "ex_", "wl_")):
         st.session_state[k] = st.session_state[k]
 
 # Header bar as in the sketch: title on the left, Predict / Explore on the right.
-h1, h2 = st.columns([3, 1], vertical_alignment="center")
+h1, h2 = st.columns([3, 2], vertical_alignment="center")
 h1.markdown("## Shelter Long-Stay Risk")
-screen = h2.segmented_control("Screen", ["Predict", "Explore"], default="Predict",
-                              key="screen", label_visibility="collapsed", width="stretch")
+screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],
+                              default="Predict", key="screen",
+                              label_visibility="collapsed", width="stretch")
 st.divider()
 if screen == "Explore":
     explore_page()
+elif screen == "Weekly list":
+    weekly_page()
 else:                      # None (clicking the selected button again) also shows Predict
     predict_page()
 

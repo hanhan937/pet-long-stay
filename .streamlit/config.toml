@@ -8,3 +8,7 @@ primaryColor = "#2a78d6"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+# Weekly list uploads are capped at 5,000 rows (about 1 MB), so 20 MB is plenty.
+maxUploadSize = 20
