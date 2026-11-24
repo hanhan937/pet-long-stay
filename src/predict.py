@@ -27,6 +27,7 @@ from src.features import CROWDING, build_features, parse_age  # noqa: E402
 
 MODEL_PATH = ROOT / "models" / "long_stay_model.joblib"
 HISTORY_PATH = ROOT / "models" / "similar_history.json"
+REFERENCE_PATH = ROOT / "models" / "explain_reference.json"   # src/explain_reference.py
 
 # Accepted spellings for each input. The first name is the canonical one; the
 # Austin open-data export names are accepted so a raw export can be uploaded as is.
@@ -60,6 +61,9 @@ OUTPUT_COLUMNS = ["rank", "Animal ID", "long_stay_probability", "risk_level",
 def load_model(path=MODEL_PATH):
     bundle = joblib.load(path)
     bundle["similar_history"] = json.loads(Path(HISTORY_PATH).read_text())
+    ref = Path(REFERENCE_PATH)
+    bundle["explain_reference"] = (json.loads(ref.read_text())["species"]
+                                   if ref.exists() else None)
     return bundle
 
 
@@ -206,38 +210,65 @@ def predict_one(record, bundle=None):
 
 
 def explain_one(record, bundle=None, top=3):
-    """Inputs that raise this animal's risk most, by swapping each input for a
-    typical value and measuring the change in probability. Model-agnostic and
-    approximate: it explains the model, not the causes of long stays."""
+    """Inputs that raise this animal's risk most. Each input is swapped for a
+    reference and the change in probability is measured:
+    - sex, intake type, condition, age and crowding: one typical value
+      (neutered male, stray, Normal, 2 years, usual crowding for the month);
+    - breed and colour: the average over the common breeds / colours of the same
+      species, weighted by frequency (models/explain_reference.json);
+    - intake month: the average over all twelve months.
+    Model-agnostic and approximate: it explains the model, not the causes of long
+    stays, and inputs interact."""
     bundle = bundle or load_model()
     df, _, errors, _ = prepare(pd.DataFrame([record]), bundle)
     if errors[0]:
         raise ValueError(errors[0])
     X = build_features(df)
     model = bundle["pipeline"]
-    p0 = model.predict_proba(X)[0, 1]
-    typical = {
-        "Animal Type": None, "Sex upon Intake": "Neutered Male", "Intake Type": "Stray",
-        "Intake Condition": "Normal", "breed_primary": None, "color_primary": None,
-        "age_days": 730.5, "intake_month": None, "breed_is_mix": None,
-        "color_is_multi": None, "shelter_count": bundle["crowding_fill_by_month"]
-        ["shelter_count"][int(df["intake_month"].iloc[0])],
-        "shelter_count_same": None, "intakes_prev_7d": None,
-    }
-    names = {"Sex upon Intake": "sex / neuter status", "Intake Type": "intake type",
-             "Intake Condition": "intake condition", "age_days": "age",
-             "shelter_count": "shelter crowding"}
-    effects = []
-    for col, value in typical.items():
-        if value is None or X[col].iloc[0] == value:
-            continue
-        alt = X.copy()
-        alt[col] = value
-        delta = p0 - model.predict_proba(alt)[0, 1]
-        effects.append({"input": names.get(col, col), "value": record_value(df, col),
-                        "raises_probability_by": round(float(delta), 4)})
+    row = X.iloc[0]
+    month = int(df["intake_month"].iloc[0])
+    species_ref = (bundle.get("explain_reference") or {}).get(row["Animal Type"])
+
+    # factor name -> (shown value, [(changes, weight), ...])
+    factors = {}
+    single = [("sex / neuter status", "Sex upon Intake", "Neutered Male"),
+              ("intake type", "Intake Type", "Stray"),
+              ("intake condition", "Intake Condition", "Normal"),
+              ("age", "age_days", 730.5),
+              ("shelter crowding", "shelter_count",
+               bundle["crowding_fill_by_month"]["shelter_count"][month])]
+    for name, col, value in single:
+        if row[col] != value:
+            factors[name] = (record_value(df, col), [({col: value}, 1.0)])
+    if species_ref:
+        for name, source in [("breed", "Breed"), ("color", "Color")]:
+            refs = species_ref[name]
+            changes = [({k: v for k, v in r.items() if k != "weight"}, r["weight"])
+                       for r in refs]
+            factors[name] = (record_value(df, source), changes)
+    factors["intake month"] = (month, [({"intake_month": float(m)}, 1 / 12)
+                                       for m in range(1, 13)])
+
+    # Score every alternative in one call.
+    alts, owners = [X], [None]
+    for name, (_, changes) in factors.items():
+        for change, weight in changes:
+            alt = X.copy()
+            for col, value in change.items():
+                alt[col] = value
+            alts.append(alt)
+            owners.append((name, weight))
+    probs = model.predict_proba(pd.concat(alts, ignore_index=True))[:, 1]
+    p0 = probs[0]
+    reference = {name: 0.0 for name in factors}
+    for (name, weight), p in zip(owners[1:], probs[1:]):
+        reference[name] += weight * p
+
+    effects = [{"input": name, "value": factors[name][0],
+                "raises_probability_by": round(float(p0 - reference[name]), 4)}
+               for name in factors]
     effects.sort(key=lambda e: -e["raises_probability_by"])
-    return [e for e in effects if e["raises_probability_by"] > 0][:top]
+    return [e for e in effects if e["raises_probability_by"] >= 0.005][:top]
 
 
 def record_value(df, col):

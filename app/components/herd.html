@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #22313a; --ink-soft: #5d6b72; --rule: #dfe4dc; --cardinal: #b8352f; }
+  html, body { margin: 0; background: transparent; color: var(--ink);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden;
+    user-select: none; -webkit-user-select: none; }
+  #wrap { position: relative; width: 100%; height: __HEIGHT__px; cursor: grab; }
+  #wrap.drag { cursor: grabbing; }
+  canvas { position: absolute; inset: 0; display: block; }
+  .key { position: absolute; left: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.35;
+    pointer-events: none; }
+  .key b { display: block; font-size: 14px; color: var(--ink); }
+  .key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  #k-up { top: 2px; display: flex; gap: 18px; flex-wrap: wrap; color: var(--ink); }
+  .tick { position: absolute; font-size: 12px; color: var(--ink-soft); transform: translate(-50%, 4px);
+    pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lane { position: absolute; transform: translate(-100%, -50%); font-size: 12.5px; color: var(--ink);
+    text-align: right; pointer-events: none; white-space: nowrap; line-height: 1.2; }
+  .lane span { display: block; color: var(--ink-soft); font-size: 11.5px; }
+  #axis-title { position: absolute; right: 0; top: 20px; font-size: 12px; color: var(--ink-soft);
+    pointer-events: none; }
+  #tag { position: absolute; transform: translate(-50%, -100%); background: var(--cardinal); color: #fff;
+    padding: 5px 10px 6px; border-radius: 6px; font-size: 14px; font-weight: 700; white-space: nowrap;
+    pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+  #tag::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px;
+    background: var(--cardinal); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+  #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--rule);
+    border-radius: 8px; padding: 8px 11px; font-size: 13px; line-height: 1.4; opacity: 0;
+    box-shadow: 0 6px 18px rgba(34,49,58,.12); transition: opacity .12s; white-space: nowrap; }
+  #tip b { font-size: 15px; }
+  #hint { position: absolute; right: 0; top: 2px; font-size: 12px; color: var(--ink-soft);
+    pointer-events: none; transition: opacity .6s; }
+  #status { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px;
+    color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="status">Gathering every past animal…</div>
+  <canvas id="c"></canvas>
+  <div class="key" id="k-up"></div>
+    <div id="hint">Drag to turn</div>
+  <div id="axis-title">Left to right: model score, the chance of staying over 30 days</div>
+  <div id="tag"></div>
+  <div id="tip"></div>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+
+const P = __PAYLOAD__;                 // {data_url, animal: {score, label} | null, highlight}
+const wrap = document.getElementById("wrap"), H = __HEIGHT__;
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmtPct = p => p < 0.01 ? "<1%" : Math.round(p * 100) + "%";
+
+let buf;
+try {
+  const r = await fetch(new URL(P.data_url, document.baseURI));
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  buf = new Uint8Array(await r.arrayBuffer());
+} catch (e) {
+  document.getElementById("status").textContent = "The animal field could not load (" + e.message + ").";
+  throw e;
+}
+document.getElementById("status").remove();
+const N = buf.length / 3;
+
+// ---- World layout ---------------------------------------------------------------
+// x: square root of the score (spreads the many low scores).
+// z: one ridge per age group, youngest at the front.
+// y: the animals in each cell stacked up; those that stayed over 30 days form the base
+//    (blue), those that left sooner sit on top. Each ridge is scaled to its own peak, so
+//    small groups stay visible; the label gives the real count.
+const XW = 100, XB = 120, LANES = 5, SUB = 6, LANE_D = 4, GAP = 13, RIDGE_H = 13;
+const ZD = LANES * LANE_D + (LANES - 1) * GAP;
+const laneZ = l => ZD / 2 - l * (LANE_D + GAP) - LANE_D / 2;      // lane 0 nearest the camera
+const xOf = s => (Math.sqrt(Math.min(Math.max(s, 0), 1)) - 0.5) * XW;
+let seed = 11;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+const CELLS = XB * LANES * SUB;
+const score = new Float32Array(N), cellOf = new Uint32Array(N), laneOf = new Uint8Array(N);
+const total = new Uint32Array(CELLS), longs = new Uint32Array(CELLS);
+const binUp = new Uint32Array(XB), binDown = new Uint32Array(XB), laneN = new Uint32Array(LANES);
+for (let i = 0; i < N; i++) {
+  const s = Math.max(0, (buf[3 * i] + rand() - 0.5) / 255);   // undo the 1/255 rounding
+  score[i] = s;
+  const lane = Math.min(LANES - 1, (buf[3 * i + 1] >> 2) & 7);
+  laneOf[i] = lane; laneN[lane]++;
+  const xb = Math.min(XB - 1, Math.floor(Math.sqrt(s) * XB)), sb = Math.floor(rand() * SUB);
+  const c = (xb * LANES + lane) * SUB + sb;
+  cellOf[i] = c; total[c]++;
+  if (buf[3 * i + 1] & 1) { longs[c]++; binDown[xb]++; } else binUp[xb]++;
+}
+const laneMax = new Float32Array(LANES);
+for (let c = 0; c < CELLS; c++) { const l = Math.floor(c / SUB) % LANES; laneMax[l] = Math.max(laneMax[l], total[c]); }
+
+const pos = new Float32Array(N * 3), from = new Float32Array(N * 3);
+const delay = new Float32Array(N), kind = new Float32Array(N), match = new Float32Array(N);
+const seenLong = new Uint32Array(CELLS), seenShort = new Uint32Array(CELLS);
+const cellW = XW / XB, subD = LANE_D / SUB;
+const HL = P.highlight;
+for (let i = 0; i < N; i++) {
+  const c = cellOf[i], sb = c % SUB, lane = laneOf[i], long = buf[3 * i + 1] & 1;
+  const unit = RIDGE_H / laneMax[lane];
+  const x = xOf(score[i]) + (rand() - 0.5) * cellW * 0.8;
+  const z = laneZ(lane) - LANE_D / 2 + (sb + rand()) * subD;
+  const k = long ? seenLong[c]++ : longs[c] + seenShort[c]++;   // long stays at the base
+  const y = (k + rand()) * unit;
+  pos.set([x, y, z], 3 * i);
+  // Arrival: everyone comes in through a door at the far left, low to the floor.
+  from.set([-XW * 0.6 - rand() * 16, rand() * 1.5, z], 3 * i);
+  delay[i] = rand() * 1.4 + (x / XW + 0.5) * 1.0;
+  kind[i] = long;
+  if (HL) {
+    const f = buf[3 * i + 1], kk = buf[3 * i + 2];
+    let ok = ((f >> 1) & 1) === HL.dog;
+    if (ok && HL.age !== null) ok = ((f >> 2) & 7) === HL.age;
+    if (ok && HL.intake !== null) ok = (kk & 15) === HL.intake;
+    if (ok && HL.cond !== null) ok = (kk >> 4) === HL.cond;
+    match[i] = ok ? 1 : 0;
+  }
+}
+const topY = RIDGE_H, bottomY = 0;
+
+// ---- Scene ------------------------------------------------------------------------
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 600);
+const target = new THREE.Vector3(0, -2.5, -4);
+let azimuth = -0.1, elevation = 0.66, radius = 150;
+function placeCamera() {
+  camera.position.set(target.x + radius * Math.sin(azimuth) * Math.cos(elevation),
+                      target.y + radius * Math.sin(elevation),
+                      target.z + radius * Math.cos(azimuth) * Math.cos(elevation));
+  camera.lookAt(target);
+}
+
+const geo = new THREE.BufferGeometry();
+geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+geo.setAttribute("aFrom", new THREE.BufferAttribute(from, 3));
+geo.setAttribute("aDelay", new THREE.BufferAttribute(delay, 1));
+geo.setAttribute("aKind", new THREE.BufferAttribute(kind, 1));
+geo.setAttribute("aMatch", new THREE.BufferAttribute(match, 1));
+const mat = new THREE.ShaderMaterial({
+  transparent: true,
+  uniforms: {
+    uTime: { value: 0 }, uFocus: { value: 0 }, uScale: { value: 1 },
+    uShort: { value: new THREE.Color("#aebdb2") }, uLong: { value: new THREE.Color("#3346a6") },
+    uShortHi: { value: new THREE.Color("#3f5c49") }, uLongHi: { value: new THREE.Color("#1c2a80") },
+    uPaper: { value: new THREE.Color("#ffffff") },
+  },
+  vertexShader: `
+    attribute vec3 aFrom; attribute float aDelay, aKind, aMatch;
+    uniform float uTime, uFocus, uScale;
+    varying float vKind, vMatch, vFade, vIn;
+    void main() {
+      float t = clamp((uTime - aDelay) / 1.4, 0.0, 1.0);
+      float e = 1.0 - pow(1.0 - t, 3.0);
+      // walk in along the floor first, then rise (or sink) into place
+      vec3 floorPos = vec3(position.x, 0.0, position.z);
+      vec3 p = t < 0.55 ? mix(aFrom, floorPos, smoothstep(0.0, 0.55, t))
+                        : mix(floorPos, position, smoothstep(0.55, 1.0, t));
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float size = mix(1.0, mix(0.8, 1.6, aMatch), uFocus);
+      gl_PointSize = uScale * size * 260.0 / -mv.z;
+      vKind = aKind; vMatch = aMatch; vIn = smoothstep(0.0, 0.2, t);
+      vFade = clamp((-mv.z - 120.0) / 70.0, 0.0, 1.0);      // farther dots fade into the paper
+    }`,
+  fragmentShader: `
+    uniform vec3 uShort, uLong, uShortHi, uLongHi, uPaper; uniform float uFocus;
+    varying float vKind, vMatch, vFade, vIn;
+    void main() {
+      vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard;
+      vec3 col = mix(uShort, uLong, vKind);
+      col = mix(col, mix(uShortHi, uLongHi, vKind), vMatch * uFocus);
+      float dim = mix(1.0, mix(0.38, 1.0, vMatch), uFocus);
+      col = mix(col, uPaper, vFade * 0.55 + (1.0 - dim) * 0.85);
+      gl_FragColor = vec4(col, vIn * (1.0 - smoothstep(0.17, 0.25, r) * 0.6));
+    }`,
+});
+scene.add(new THREE.Points(geo, mat));
+
+// Floor: a thin line at the front edge with score ticks, and faint grid lines.
+const floorMat = new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.55 });
+const floorGeo = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-XW / 2, 0, ZD / 2 + 1), new THREE.Vector3(XW / 2, 0, ZD / 2 + 1)]);
+// faint floor line along each lane
+for (let l = 0; l < LANES; l++) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-XW / 2, 0, laneZ(l)), new THREE.Vector3(XW / 2, 0, laneZ(l))]),
+  new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.1 })));
+scene.add(new THREE.Line(floorGeo, floorMat));
+const TICKS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1];
+const gridMat = new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.12 });
+for (const s of TICKS) {
+  const x = xOf(s);
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(x, 0, -ZD / 2), new THREE.Vector3(x, 0, ZD / 2 + 1)]), gridMat));
+}
+const laneEls = (P.lanes || []).map((name, l) => {
+  const el = document.createElement("div"); el.className = "lane";
+  el.innerHTML = `${name}<span>${laneN[l].toLocaleString()}</span>`;
+  wrap.appendChild(el); return el;
+});
+const tickEls = TICKS.map(s => {
+  const el = document.createElement("div"); el.className = "tick"; el.textContent = Math.round(s * 100) + "%";
+  wrap.appendChild(el); return el;
+});
+
+// The animal being scored: a red beam through the field.
+const A = P.animal;
+let beam = null;
+if (A) {
+  const g = new THREE.CylinderGeometry(0.32, 0.32, 1, 12);
+  beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb8352f, transparent: true, opacity: 0.95 }));
+  beam.position.set(xOf(A.score), 0, laneZ(A.lane ?? 0)); beam.scale.y = 0.001;
+  scene.add(beam);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 40),
+    new THREE.MeshBasicMaterial({ color: 0xb8352f, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(xOf(A.score), 0.02, laneZ(A.lane ?? 0));
+  scene.add(ring); beam.userData.ring = ring;
+}
+const BEAM_H = RIDGE_H + 7;
+
+// Keys
+const totalDown = binDown.reduce((a, b) => a + b, 0), totalUp = N - totalDown;
+document.getElementById("k-up").innerHTML =
+  `<span><i style="background:#3a4da8"></i>Stayed over 30 days (${totalDown.toLocaleString()})</span>` +
+  `<span><i style="background:#aebdb2"></i>Left within 30 days (${totalUp.toLocaleString()})</span>`;
+
+// ---- Interaction ---------------------------------------------------------------------
+let dragging = false, lastX = 0, lastY = 0, userMoved = false;
+wrap.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY;
+  wrap.classList.add("drag"); wrap.setPointerCapture(e.pointerId); });
+wrap.addEventListener("pointerup", e => { dragging = false; wrap.classList.remove("drag"); });
+const tip = document.getElementById("tip"), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // the floor
+wrap.addEventListener("pointermove", e => {
+  const r = wrap.getBoundingClientRect();
+  if (dragging) {
+    azimuth = Math.max(-1.1, Math.min(1.1, azimuth - (e.clientX - lastX) * 0.006));
+    elevation = Math.max(-0.15, Math.min(0.75, elevation + (e.clientY - lastY) * 0.004));
+    lastX = e.clientX; lastY = e.clientY; userMoved = true;
+    document.getElementById("hint").style.opacity = 0; kick();
+  }
+  // Which score is under the pointer (on the front plane of the field)?
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > XW / 2 || Math.abs(hit.z) > ZD / 2 + 6) { tip.style.opacity = 0; return; }
+  const xb = Math.max(0, Math.min(XB - 1, Math.floor((hit.x / XW + 0.5) * XB)));
+  let u = 0, d = 0;
+  for (let k = Math.max(0, xb - 2); k <= Math.min(XB - 1, xb + 2); k++) { u += binUp[k]; d += binDown[k]; }
+  if (u + d < 30) { tip.style.opacity = 0; return; }
+  const s = ((xb + 0.5) / XB) ** 2;
+  tip.innerHTML = `Scored about <b>${fmtPct(s)}</b><br>${fmtPct(d / (u + d))} of these ${(u + d).toLocaleString()} animals stayed over 30 days`;
+  const x = e.clientX - r.left;
+  tip.style.left = Math.min(Math.max(4, x + 14), r.width - tip.offsetWidth - 4) + "px";
+  tip.style.top = Math.max(4, e.clientY - r.top - 64) + "px"; tip.style.opacity = 1;
+});
+wrap.addEventListener("pointerleave", () => { tip.style.opacity = 0; });
+
+// ---- Render loop (runs during the intro and while dragging, then idles) ------------------
+function resize() {
+  const w = wrap.clientWidth;
+  renderer.setSize(w, H, false); canvas.style.width = w + "px"; canvas.style.height = H + "px";
+  camera.aspect = w / H;
+  // fit the field's width to the frame
+  radius = Math.max(105, (XW * 0.84) / Math.tan((camera.fov * Math.PI / 360)) / camera.aspect);
+  target.x = -XW * 0.1;
+  camera.updateProjectionMatrix();
+  mat.uniforms.uScale.value = renderer.getPixelRatio() * Math.min(1.25, w / 640);
+  document.getElementById("axis-title").style.display = w < 520 ? "none" : "block";
+}
+const v = new THREE.Vector3();
+function project(x, y, z) {
+  v.set(x, y, z).project(camera);
+  return [(v.x + 1) / 2 * wrap.clientWidth, (1 - v.y) / 2 * H];
+}
+function overlay() {
+  laneEls.forEach((el, l) => {
+    const [x, y] = project(-XW / 2 - 6, 0, laneZ(l));
+    el.style.left = x + "px"; el.style.top = y + "px";
+  });
+  TICKS.forEach((s, k) => {
+    const [x, y] = project(xOf(s), 0, ZD / 2 + 1);
+    tickEls[k].style.left = x + "px"; tickEls[k].style.top = (y + 6) + "px";
+  });
+  if (beam) {
+    const [x, y] = project(beam.position.x, beam.position.y + beam.scale.y / 2, beam.position.z);
+    const tag = document.getElementById("tag");
+    tag.textContent = A.label;
+    tag.style.left = Math.min(Math.max(x, 70), wrap.clientWidth - 70) + "px"; tag.style.top = (y - 8) + "px";
+  }
+}
+const clock = new THREE.Clock();
+const INTRO = reduce ? 0 : (A ? 2.4 : 4.4);
+let tStart = A && !reduce ? 1.8 : 0;          // a re-score skips most of the walk-in
+let running = false;
+function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
+let idleUntil = 0;
+function frame() {
+  const t = clock.getElapsedTime() + tStart;
+  mat.uniforms.uTime.value = reduce ? 99 : t;
+  if (!userMoved && !reduce) azimuth = -0.1 + Math.sin(Math.min(t, INTRO + 2) * 0.35) * 0.07;
+  placeCamera();
+  if (beam) {
+    const k = Math.min(1, Math.max(0, (t - INTRO + 0.3) / 0.9));
+    const e = 1 - Math.pow(1 - k, 3);
+    beam.scale.y = Math.max(0.001, e * BEAM_H); beam.position.y = beam.scale.y * 0.5;
+    beam.userData.ring.material.opacity = e * 0.8;
+    document.getElementById("tag").style.opacity = k > 0.6 ? 1 : 0;
+    if (HL) mat.uniforms.uFocus.value = Math.min(1, Math.max(0, (t - INTRO - 0.4) / 0.9));
+  }
+  overlay();
+  renderer.render(scene, camera);
+  if (t < INTRO + 2.2 || dragging) requestAnimationFrame(frame); else running = false;
+}
+resize(); placeCamera(); kick();
+let lastW = wrap.clientWidth;
+new ResizeObserver(() => { if (wrap.clientWidth !== lastW) { lastW = wrap.clientWidth; resize(); kick(); } })
+  .observe(wrap);
+</script>
+</body>
+</html>

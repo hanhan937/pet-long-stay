@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #22313a; --ink-soft: #5d6b72; --rule: #dfe4dc; }
+  html, body { margin: 0; background: transparent; color: var(--ink);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: relative; width: 100%; height: __HEIGHT__px; }
+  svg { display: block; overflow: visible; }
+  .axis text { fill: var(--ink-soft); font-size: 12px; font-family: inherit; }
+  .axis line, .axis path { stroke: var(--rule); }
+  .note text { font-size: 12.5px; fill: var(--ink); font-family: inherit; }
+  .note .sub { fill: var(--ink-soft); }
+  .note line { stroke: var(--ink); stroke-width: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin: 0 0 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--rule);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px; line-height: 1.5; opacity: 0;
+    box-shadow: 0 6px 18px rgba(34,49,58,.12); transition: opacity .12s; white-space: nowrap; }
+  #tip b { font-weight: 700; font-size: 14px; }
+  #tip i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+  .hairline { stroke: var(--ink); stroke-width: 1; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="legend" id="legend"></div>
+<div id="wrap"><div id="tip"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+const P = __PAYLOAD__;      // {river, species}
+const R = P.river, rows = R.series[P.species];
+const COLORS = ["#c9d4cb", "#93a596", "#5b6fc4", "#2a3a8f"];   // short -> long stays
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const start = new Date(R.start + "T00:00:00");
+const weekDate = i => new Date(start.getTime() + i * 7 * 864e5);
+
+// 4-week rolling mean so single holiday weeks do not spike.
+const smooth = rows.map(r => r.map((_, i) => {
+  let s = 0, n = 0;
+  for (let k = Math.max(0, i - 2); k <= Math.min(r.length - 1, i + 1); k++) { s += r[k]; n++; }
+  return s / n;
+}));
+const data = smooth[0].map((_, i) => {
+  const d = { i, date: weekDate(i) };
+  R.bands.forEach((b, k) => d[b] = smooth[k][i]);
+  return d;
+});
+
+document.getElementById("legend").innerHTML = R.bands.map((b, k) =>
+  `<span><i style="background:${COLORS[k]}"></i>${b}</span>`).join("") +
+  `<span style="color:#5d6b72">Intakes per week, by how long the animal stayed</span>`;
+
+const wrap = document.getElementById("wrap"), H = __HEIGHT__;
+const tip = document.getElementById("tip");
+let first = true;
+function draw() {
+  const still = reduce || !first; first = false;
+  wrap.querySelectorAll("svg").forEach(s => s.remove());
+  const W = wrap.clientWidth, m = { t: 34, r: 8, b: 26, l: 8 };
+  const svg = d3.select(wrap).insert("svg", "#tip").attr("width", W).attr("height", H);
+  const x = d3.scaleTime().domain(d3.extent(data, d => d.date)).range([m.l, W - m.r]);
+  const stack = d3.stack().keys(R.bands).offset(d3.stackOffsetSilhouette)
+    .order(d3.stackOrderNone)(data);
+  const ext = [d3.min(stack[0], d => d[0]), d3.max(stack[stack.length - 1], d => d[1])];
+  const y = d3.scaleLinear().domain(ext).range([H - m.b, m.t]);
+  const area = d3.area().curve(d3.curveBasis)
+    .x(d => x(d.data.date)).y0(d => y(d[0])).y1(d => y(d[1]));
+
+  const clipId = "reveal";
+  const clip = svg.append("clipPath").attr("id", clipId).append("rect")
+    .attr("x", 0).attr("y", 0).attr("height", H).attr("width", still ? W : 0);
+  const g = svg.append("g").attr("clip-path", `url(#${clipId})`);
+  g.selectAll("path").data(stack).join("path")
+    .attr("d", area).attr("fill", (d, k) => COLORS[k]);
+  if (!still) clip.transition().duration(2600).ease(d3.easeCubicInOut).attr("width", W);
+
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b + 4})`)
+    .call(d3.axisBottom(x).ticks(d3.timeYear.every(W < 600 ? 2 : 1)).tickSize(0)
+      .tickFormat(d3.timeFormat("%Y")))
+    .call(a => a.select(".domain").remove());
+
+  // Two moments worth naming.
+  const notes = [
+    { date: new Date("2020-03-23"), t: "March 2020", s: "arrivals drop as the city locks down", side: "end" },
+    { date: new Date("2023-01-02"), t: "2023 onward", s: "fewer arrivals, longer stays", side: "start" },
+  ];
+  const nsel = svg.append("g").attr("class", "note");
+  notes.forEach((n, k) => {
+    const nx = x(n.date);
+    const gg = nsel.append("g").style("opacity", still ? 1 : 0);
+    gg.append("line").attr("x1", nx).attr("x2", nx).attr("y1", 18).attr("y2", y(0) - 40);
+    const anchor = nx > W - 200 ? "end" : (nx < 220 ? "start" : n.side), dx = anchor === "end" ? -6 : 6;
+    gg.append("text").attr("x", nx + dx).attr("y", 12).attr("text-anchor", anchor)
+      .style("font-weight", 700).text(n.t);
+    gg.append("text").attr("class", "sub").attr("x", nx + dx).attr("y", 27)
+      .attr("text-anchor", anchor).text(n.s);
+    if (!still) gg.transition().delay(1800 + k * 500).duration(500).style("opacity", 1);
+  });
+
+  const hair = svg.append("line").attr("class", "hairline").attr("y1", m.t).attr("y2", H - m.b);
+  const fmt = d3.timeFormat("%b %-d, %Y");
+  svg.on("pointermove", e => {
+    const [px] = d3.pointer(e);
+    const i = Math.max(0, Math.min(data.length - 1, Math.round((x.invert(px) - start) / (7 * 864e5))));
+    const raw = rows.map(r => r[i]), tot = raw.reduce((a, b) => a + b, 0);
+    hair.attr("x1", x(data[i].date)).attr("x2", x(data[i].date)).style("opacity", .5);
+    tip.innerHTML = `<b>Week of ${fmt(data[i].date)}</b><br>${tot.toLocaleString()} arrivals<br>` +
+      R.bands.map((b, k) => `<i style="background:${COLORS[k]}"></i>${b}: ${raw[k]}`).join("<br>");
+    tip.style.left = Math.min(px + 14, W - tip.offsetWidth - 4) + "px";
+    tip.style.top = "30px"; tip.style.opacity = 1;
+  }).on("pointerleave", () => { tip.style.opacity = 0; hair.style("opacity", 0); });
+}
+draw();
+let lastW = wrap.clientWidth;
+new ResizeObserver(() => { if (wrap.clientWidth !== lastW) { lastW = wrap.clientWidth; draw(); } })
+  .observe(wrap);
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Streamlit settings for the app (read when running from the repo root:
+#   uv run streamlit run app/app.py)
+#
+# Look: a light, warm "kennel card" style for shelter staff. Colours are taken from
+# Austin's own landscape: limestone paper, slate ink, bluebonnet blue, live-oak sage,
+# marigold and cardinal red for the risk levels. The animated pieces (app/components)
+# use the same colours, so the theme is fixed to light.
+
+[theme]
+base = "light"
+primaryColor = "#3a4da8"             # bluebonnet
+backgroundColor = "#f2f4ef"          # limestone paper
+secondaryBackgroundColor = "#eef1ea"
+textColor = "#1f2d35"                # slate ink
+borderColor = "#dfe4dc"
+linkColor = "#3a4da8"
+greenColor = "#5f8a68"
+orangeColor = "#d99023"
+redColor = "#b8352f"
+blueColor = "#3a4da8"
+# One family throughout: a friendly, modern sans with clear figures; hierarchy comes from weight.
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+headingFontWeights = 800
+baseRadius = "0.6rem"
+buttonRadius = "full"
+showWidgetBorder = true
+chartCategoricalColors = ["#3a4da8", "#5d6b72", "#93a596", "#d99023", "#b8352f"]
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# Weekly list uploads are capped at 5,000 rows (about 1 MB), so 20 MB is plenty.
+maxUploadSize = 20
+# Serves app/static/ (data for the animated views, built by src/build_app_visuals.py).
+enableStaticServing = true

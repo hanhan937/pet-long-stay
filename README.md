@@ -94,14 +94,73 @@ animal and weekly batch ranking, input fields, risk levels, error handling):
 uv run streamlit run app/app.py
 ```
 
-The app is currently a placeholder. It has the input form but is not connected yet;
-the model side is ready in `src/predict.py` (see `docs/model_interface.md`).
+The layout follows the proposal Section 5 sketch:
+
+- **Predict**: the intake form (a "kennel card") on the left. On the right: a 3D field of
+  every past animal (three.js, one dot per intake, one ridge per age group, placed by its
+  model score; the animal being scored appears as a red beam and similar past animals are
+  highlighted), the risk dial (risk %, Low/Medium/High worded as "Likely to move on" /
+  "Worth watching" / "Needs extra help now"), what pushes the score up, and similar past
+  animals (same type, age group, intake type and condition: median stay and share staying
+  more than 30 days), plus a "how long similar animals stayed" curve.
+- **Weekly list** (added after the sketch, for the weekly ranking use case): upload a CSV of
+  intakes, one row per animal (column names as in `docs/model_interface.md`; an Austin Animal
+  Center intake export works as is), or try the built-in sample of made-up rows. The model
+  ranks them by long-stay risk (`predict_batch`), the top N get promotion / foster slots and
+  are shown as kennel cards with the reasons behind each score (`explain_one`), rows that
+  cannot be scored are listed with the reason, and the ranking can be downloaded as CSV. Up
+  to 5,000 rows per file.
+- **Explore**: a streamgraph of every week of intakes from 2013 to 2024 (d3), split by how
+  long the animals stayed; filters for animal type, age group and intake type; key facts; long-stay rate
+  by group; length-of-stay histogram with the 30-day threshold; a "still in the shelter after
+  X days" curve; a seasonal heatmap (intake month x age group); and the long-stay rate by intake
+  year (incomplete years left out).
+
+The "still in the shelter" curves only include animals that have left, because intakes without
+an outcome are not in the cleaned data. So they are not censoring-adjusted (Kaplan-Meier)
+estimates.
+
+**Look.** Colours and fonts are set in `.streamlit/config.toml` (light theme only, because
+the animated views use the same colours); page styles are in `app/theme.css`. The animated
+views are HTML templates in `app/components/` (three.js and d3 load from the jsDelivr CDN,
+so the browser needs internet access). Their data is in `app/static/`, served by Streamlit's
+static file serving and committed: `herd.bin` holds three bytes per past intake (score,
+outcome, species, age group, intake type, condition) with no IDs, names or dates. Each past
+animal's score is out-of-fold (3-fold cross-validation grouped by Animal ID), so it comes
+from a model that never saw that animal. Rebuild after retraining:
+
+```bash
+uv run python src/build_app_visuals.py
+```
+
+**Model.** The risk %, the Low/Medium/High level and the top factors come from the trained
+model in `models/` through `src/predict.py` (`predict_one` and `explain_one`, see
+`docs/model_interface.md`). The shelter-crowding inputs are optional; when they are left
+empty the model uses the typical value for the intake month, and the app says so. When sex
+is "Unknown", the app adds a note: most of these animals are transferred out within hours,
+so a low risk there does not mean a quick adoption.
+
+"Similar past animals" and the Explore screen are historical statistics from
+`app/app_metadata.json`, which is committed, so the app runs on a fresh clone without the
+data. The file holds only counts and summary statistics, no individual records. Rebuild it
+whenever the cleaned data changes:
+
+```bash
+uv run python src/build_app_metadata.py
+```
+
+The breed and color dropdowns list the common values and also accept typed text (the model
+takes any breed or color). Rare intake conditions are grouped as "Other". "Similar past
+animals" uses groups of at least 30 intakes, the same rule as the model's
+`models/similar_history.json`. Intakes with a missing age (negative ages and "0 years") have
+no age group, so they appear only under "All" ages in Explore.
 
 ## Folder structure
 
 ```
 .
-├── app/                 Streamlit app (app.py)
+├── app/                 Streamlit app (app.py, app_visuals.py, theme.css), its data file
+│                        (app_metadata.json), animated views (components/) and their data (static/)
 ├── data/
 │   ├── raw/             downloaded CSVs (git-ignored)
 │   └── processed/       cleaned data produced by the script (git-ignored)
@@ -109,7 +168,8 @@ the model side is ready in `src/predict.py` (see `docs/model_interface.md`).
 ├── figures/             plots for the proposal and report
 ├── notebooks/           exploratory notebooks
 ├── models/              trained model + similar-animal statistics (from train_model.py)
-├── src/                 data, crowding, features, training and prediction scripts
+├── src/                 data, crowding, features, training and prediction scripts,
+│                        app metadata (build_app_metadata.py, build_app_visuals.py)
 ├── pyproject.toml       project dependencies (from the course environment)
 └── uv.lock              pinned versions
 ```

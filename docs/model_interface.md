@@ -62,9 +62,18 @@ intake condition) with at least 30 past animals; it falls back to broader groups
 
 `explain_one(record, bundle)` returns up to 3 inputs that raise this animal's probability
 the most, e.g. `[{"input": "age", "value": 21.0, "raises_probability_by": 0.12}, ...]`.
-It swaps one input at a time for a typical value (2-year-old, neutered male, stray,
-Normal, median crowding for the month) and measures the change. It describes the model,
-not causes, and is approximate because inputs interact.
+It swaps one input at a time for a reference and measures the change:
+- sex, intake type, condition, age and crowding: a typical value (neutered male, stray,
+  Normal, 2 years old, median crowding for the month);
+- breed and colour: the average over the 30 most common breeds / 20 most common colours
+  of the same species, weighted by frequency (`models/explain_reference.json`, built by
+  `src/explain_reference.py`);
+- intake month: the average over the twelve months.
+
+Inputs that raise the probability by less than half a point are left out. Possible
+`input` names: `age`, `breed`, `color`, `sex / neuter status`, `intake type`,
+`intake condition`, `intake month`, `shelter crowding`. It describes the model, not
+causes, and is approximate because inputs interact.
 
 ## 3. Input fields
 
