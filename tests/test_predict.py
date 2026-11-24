@@ -98,3 +98,12 @@ def test_explain_one_lists_positive_drivers():
     drivers = explain_one(KITTEN)
     assert all(d["raises_probability_by"] > 0 for d in drivers)
     assert len(drivers) <= 3
+
+
+@needs_model
+def test_explain_one_includes_breed():
+    """Breed is the second most important input, so a high-risk breed must show up."""
+    from src.predict import explain_one
+    dog = {**ADULT_DOG, "Breed": "Pit Bull Mix", "Sex upon Intake": "Intact Male"}
+    drivers = {d["input"]: d for d in explain_one(dog)}
+    assert "breed" in drivers and drivers["breed"]["value"] == "Pit Bull Mix"
