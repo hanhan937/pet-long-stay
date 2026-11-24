@@ -27,6 +27,9 @@ from pathlib import Path
 
 import streamlit as st
 
+from app_visuals import (component, dial_html, herd_info, herd_ready, kennel_cards_html,
+                         river_data, show_html)
+
 # altair and pandas take ~3 s to import on a cold start, and nothing can be drawn while
 # a module-level import runs. They are only needed for charts, so they are imported inside
 # the chart functions, and preloaded at the very END of the script (see the bottom of this
@@ -45,18 +48,18 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July",
 AGE_LIMITS = {"days": (0, 6), "weeks": (1, 8), "months": (1, 11), "years": (1, 25)}
 ALL = "All"
 
-# Chart colors (single series -> one hue; text stays in ink colors).
-SERIES = "#2a78d6"
-REFERENCE = "#52514e"          # reference lines and the "all animals" comparison curve
-SEQUENTIAL = ["#cde2fb", "#104281"]   # one hue, light -> dark (heatmap)
-TRACK = "#e8f1fd"              # unfilled meter track: a lighter step of the series hue
+# Chart colors, matching .streamlit/config.toml (single series -> one hue).
+SERIES = "#3a4da8"             # bluebonnet
+REFERENCE = "#5d6b72"          # reference lines and the "all animals" comparison curve
+INK = "#22313a"
+SEQUENTIAL = ["#e6eaf6", "#24337f"]   # one hue, light -> dark (heatmap)
+# Age groups as shown to people. The data puts exactly 1 year in the younger group.
+AGE_DISPLAY = {"under 2 months": "under 2 months", "2-12 months": "2 months to 1 year",
+               "1-7 years": "over 1 to 7 years", "7+ years": "over 7 years"}
 ANIMAL_ICON = {"Dog": "🐶", "Cat": "🐱"}
-# Risk level badges: status color + icon + label, never color alone.
-LEVEL_BADGE = {"Low": ("green", ":material/check_circle:"),
-               "Medium": ("orange", ":material/error:"),
-               "High": ("red", ":material/warning:")}
 LEVEL_TEXT = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "🟢 Low"}   # icon + label
 WEEKLY_MAX_ROWS = 5000
+WALL_MAX = 24              # kennel cards shown at most (the table lists every row)
 # Weekly list: columns of the template / sample file (names from docs/model_interface.md).
 WEEKLY_COLUMNS = ["Animal ID", "Animal Type", "Age upon Intake", "Sex upon Intake", "Breed",
                   "Color", "Intake Type", "Intake Condition", "intake_time", "shelter_count",
@@ -66,8 +69,8 @@ WEEKLY_COLUMNS = ["Animal ID", "Animal Type", "Age upon Intake", "Sex upon Intak
 WEEKLY_SAMPLE = [
     ["DEMO-01", "Dog", "3 years", "Intact Male", "Pit Bull Mix", "Brown/White", "Stray",
      "Normal", "2025-03-03 10:15", 980, 520, 310],
-    ["DEMO-02", "Cat", "3 weeks", "Unknown", "Domestic Shorthair", "Brown Tabby", "Stray",
-     "Nursing", "2025-03-03 14:40", 980, 455, 310],
+    ["DEMO-02", "Cat", "3 weeks", "Intact Female", "Domestic Shorthair", "Brown Tabby",
+     "Stray", "Nursing", "2025-03-03 14:40", 980, 455, 310],
     ["DEMO-03", "Dog", "10 years", "Neutered Male", "Labrador Retriever Mix", "Black",
      "Owner Surrender", "Aged", "2025-03-04 09:05", "", "", ""],
     ["DEMO-04", "Cat", "2 years", "Spayed Female", "Domestic Shorthair", "Calico",
@@ -162,18 +165,19 @@ def age_group(days, meta):
 def similar_animals(inp, meta):
     """Most specific group with enough history; falls back to coarser groups."""
     t, a, i, c = inp["animal_type"], inp["age_group"], inp["intake_type"], inp["intake_condition"]
+    shown_age = AGE_DISPLAY.get(a, a)
     levels = [
         ("type|age|intake|condition", f"{t}|{a}|{i}|{c}",
-         f"{t.lower()}s aged {a}, intake type {i}, condition {c}"),
-        ("type|age|intake", f"{t}|{a}|{i}", f"{t.lower()}s aged {a}, intake type {i}"),
-        ("type|age", f"{t}|{a}", f"{t.lower()}s aged {a}"),
+         f"{t.lower()}s aged {shown_age}, intake type {i}, condition {c}"),
+        ("type|age|intake", f"{t}|{a}|{i}", f"{t.lower()}s aged {shown_age}, intake type {i}"),
+        ("type|age", f"{t}|{a}", f"{t.lower()}s aged {shown_age}"),
         ("type", t, f"all {t.lower()}s"),
     ]
     for depth, (level, key, text) in enumerate(levels):
         stats = meta["similar"][level].get(key)
         if stats:
-            return stats, text, depth > 0
-    return None, None, False
+            return stats, text, depth
+    return None, None, None
 
 
 def fmt_days(d):
@@ -182,45 +186,101 @@ def fmt_days(d):
 
 # ----------------------------------------------------------------------
 # Screens
+def hero(title, text):
+    show_html(f'<div class="lsr-hero"><h1>{title}</h1><p>{text}</p></div>')
+
+
+def panel_title(title, sub=None):
+    sub_html = f'<p class="lsr-panel-sub">{sub}</p>' if sub else ""
+    show_html(f'<div class="lsr-panel-title">{title}</div>{sub_html}')
+
+
+@st.cache_resource(show_spinner=False)
+def herd_scores():
+    """Out-of-fold scores of every past animal (app/static/herd.bin), by species."""
+    import numpy as np
+    raw = np.frombuffer((ROOT / "app" / "static" / "herd.bin").read_bytes(), dtype=np.uint8)
+    raw = raw.reshape(-1, 3)
+    dog = (raw[:, 1] >> 1) & 1
+    return {"Dog": np.sort(raw[dog == 1, 0] / 255), "Cat": np.sort(raw[dog == 0, 0] / 255)}
+
+
+def share_below(p, species):
+    import numpy as np
+    scores = herd_scores().get(species)
+    if scores is None or not len(scores):
+        return None
+    return float(np.searchsorted(scores, p, side="left") / len(scores))
+
+
+def herd_payload(shown, result, depth):
+    """Data for app/components/herd.html: the pin and which past animals to highlight."""
+    lanes = [AGE_DISPLAY.get(g, g).capitalize() for g in meta["age"]["group_labels"]]
+    payload = {"data_url": "app/static/herd.bin", "animal": None, "highlight": None,
+               "lanes": lanes + ["Unknown age"]}
+    if shown is None or result is None or result["error"]:
+        return payload
+    info = herd_info()
+    t = shown["animal_type"]
+    p = result["long_stay_probability"]
+    groups = info["age_groups"]
+    lane = groups.index(shown["age_group"]) if shown["age_group"] in groups else len(groups) - 1
+    payload["animal"] = {"score": p, "label": f"This {t.lower()}: {fmt_pct(p)}", "lane": lane}
+    if depth is not None:
+        def index(values, value, level):
+            return values.index(value) if depth <= level and value in values else None
+        payload["highlight"] = {
+            "dog": 1 if t == "Dog" else 0,
+            "age": index(info["age_groups"], shown["age_group"], 2),
+            "intake": index(info["intake_types"], shown["intake_type"], 1),
+            "cond": index(info["conditions"], shown["intake_condition"], 0),
+        }
+    return payload
+
+
 def predict_page():
     days_limit = meta["settings"]["long_stay_days"]
     dd = meta["dropdowns"]
-    left, right = st.columns([1, 2], gap="large")
+    hero("Who will still be here in a month?",
+         f"Describe a cat or dog on the day it arrives. The model compares it with "
+         f"<strong>{meta['version']['source_rows']:,} past arrivals</strong> at the Austin "
+         "Animal Center and estimates the chance it stays longer than "
+         f"{days_limit} days, early enough to line up a foster home or a promotion slot.")
+    left, right = st.columns([1, 2.15], gap="large")
 
-    with left:
-        with st.container(border=True):
-            heading = st.empty()
-            animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
-            heading.markdown(f"**{ANIMAL_ICON.get(animal_type, '🐾')} Intake information**")
-            c1, c2 = st.columns([1, 1])
-            st.session_state.setdefault("in_unit", "years")
-            with c2:
-                age_unit = st.selectbox("Age unit", list(AGE_LIMITS), key="in_unit",
-                                        help="Under one year: use months, weeks or days.")
-            low, high = AGE_LIMITS[age_unit]
-            with c1:
-                age_value = st.number_input(f"Age ({low}-{high})", min_value=low, max_value=high,
-                                            step=1, key=f"in_age_{age_unit}")
-            sex = st.selectbox("Sex & spay/neuter", dd["Sex upon Intake"], key="in_sex")
-            breed = st.selectbox("Breed", dd["Breed"][animal_type], key=f"in_breed_{animal_type}",
-                                 accept_new_options=True,
-                                 help="Most common breeds are listed. You can also type any "
-                                      "breed as written in the shelter system, e.g. "
-                                      "'Beagle Mix'.")
-            color = st.selectbox("Color", dd["Color"][animal_type], key=f"in_color_{animal_type}",
-                                 accept_new_options=True,
-                                 help="Most common colors are listed. You can also type any "
-                                      "color, e.g. 'Black/White'.")
-            intake_type = st.selectbox("Intake type", dd["Intake Type"], key="in_intake")
-            intake_condition = st.selectbox("Intake condition", dd["Intake Condition"],
-                                            key="in_condition")
-            month_name = st.selectbox("Intake month", MONTHS, key="in_month")
-            with st.expander("Shelter crowding today (optional)"):
-                st.caption("Leave empty to use the typical value for the intake month.")
-                crowding = {k: st.number_input(label, min_value=0, max_value=5000, value=None,
-                                               step=1, key=f"in_{k}")
-                            for k, label in CROWDING_FIELDS.items()}
-            clicked = st.button("Predict", type="primary", width="stretch")
+    with left, st.container(key="kennel"):
+        show_html('<div class="lsr-card-title">Kennel card</div>'
+                  '<div class="lsr-card-sub">What staff know at intake</div>')
+        animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
+        c1, c2 = st.columns([1, 1])
+        st.session_state.setdefault("in_unit", "years")
+        with c2:
+            age_unit = st.selectbox("Age unit", list(AGE_LIMITS), key="in_unit",
+                                    help="Under one year: use months, weeks or days.")
+        low, high = AGE_LIMITS[age_unit]
+        with c1:
+            age_value = st.number_input(f"Age ({low}-{high})", min_value=low, max_value=high,
+                                        step=1, key=f"in_age_{age_unit}")
+        sex = st.selectbox("Sex & spay/neuter", dd["Sex upon Intake"], key="in_sex")
+        breed = st.selectbox("Breed", dd["Breed"][animal_type], key=f"in_breed_{animal_type}",
+                             accept_new_options=True,
+                             help="Most common breeds are listed. You can also type any "
+                                  "breed as written in the shelter system, e.g. "
+                                  "'Beagle Mix'.")
+        color = st.selectbox("Color", dd["Color"][animal_type], key=f"in_color_{animal_type}",
+                             accept_new_options=True,
+                             help="Most common colors are listed. You can also type any "
+                                  "color, e.g. 'Black/White'.")
+        intake_type = st.selectbox("Intake type", dd["Intake Type"], key="in_intake")
+        intake_condition = st.selectbox("Intake condition", dd["Intake Condition"],
+                                        key="in_condition")
+        month_name = st.selectbox("Intake month", MONTHS, key="in_month")
+        with st.expander("Shelter crowding today (optional)"):
+            st.caption("Leave empty to use the typical value for the intake month.")
+            crowding = {k: st.number_input(label, min_value=0, max_value=5000, value=None,
+                                           step=1, key=f"in_{k}")
+                        for k, label in CROWDING_FIELDS.items()}
+        clicked = st.button("Score this animal", type="primary", width="stretch")
 
     days = age_in_days(age_value, age_unit, meta["age"]["unit_days"])
     inputs = {
@@ -231,63 +291,75 @@ def predict_page():
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
-        st.toast(f"Results updated for a {age_value} {age_unit} old "
-                 f"{animal_type.lower()}.", icon=ANIMAL_ICON.get(animal_type, "🐾"))
     shown = st.session_state.get("predicted_inputs")
 
     with right:
-        if shown is None:
-            st.info("Fill in the intake information and click **Predict**.")
-        elif shown != inputs:
-            st.caption("⚠️ The inputs changed. Click **Predict** again to update the results.")
-
+        if shown is not None and shown != inputs:
+            st.caption(":material/edit: The kennel card changed. Press **Score this animal** "
+                       "again to update.")
         result = factors = None
+        stats = text = depth = None
         if shown is not None:
             with st.spinner("Scoring..."):
                 result, factors = score(tuple(sorted(model_record(shown).items())))
-        prediction_card(shown, result, days_limit)
+            stats, text, depth = similar_animals(shown, meta)
 
-        f1, f2 = st.columns(2)
-        with f1, st.container(border=True, height="stretch"):
-            top_factors(shown, result, factors)
-        with f2, st.container(border=True, height="stretch"):
-            st.markdown("**Similar past animals**")
-            if shown is None:
-                st.caption("Shown after you click Predict.")
-            else:
-                stats, text, fell_back = similar_animals(shown, meta)
-                if stats is None:
-                    st.caption("Not enough past intakes to compare.")
+        if herd_ready():
+            with st.container(key="field"):
+                n = herd_info()["n"]
+                how = ("One ridge per age group; in each column the blue base stayed over "
+                       f"{days_limit} days, the green top left sooner.")
+                if result is not None and not result["error"]:
+                    sub = (f"Each dot is a past cat or dog, placed by its score. {how} The red "
+                           f"beam is this animal; darker dots are past {text}.")
                 else:
-                    st.caption(f"Past intakes of {text}.")
-                    st.markdown(f"**Median stay: {fmt_days(stats['median_days'])} | "
-                                f"{stats['long_stay_rate']:.0%} > {days_limit} days**")
-                    st.caption(f"Based on {stats['n']:,} past intakes; "
-                               f"{stats['within_1_day']:.0%} left within 1 day.")
-                    if fell_back:
-                        st.caption("Fewer than "
-                                   f"{meta['settings']['similar_min_n']} past intakes matched "
-                                   "all four traits, so a broader group is shown.")
+                    sub = (f"Each dot is a past cat or dog, placed by its score. {how} "
+                           "Hover for numbers, drag to turn.")
+                panel_title(f"Where this animal lands among {n:,} past arrivals", sub)
+                component("herd.html", herd_payload(shown, result, depth), height=300)
+                st.caption("Past animals are scored by a model that never saw them (3-fold "
+                           "cross-validation grouped by animal).")
+
+        with st.container(key="result"):
+            prediction_card(shown, result, days_limit)
+
+        f1, f2 = st.columns(2, gap="medium")
+        with f1, st.container(key="factors", height="stretch"):
+            top_factors(shown, result, factors)
+        with f2, st.container(key="similar", height="stretch"):
+            panel_title("Similar past animals")
+            if shown is None:
+                st.caption("Shown after you score an animal.")
+            elif stats is None:
+                st.caption("Not enough past intakes to compare.")
+            else:
+                show_html(f"""
+<p class="lsr-panel-sub">Past intakes of {text}.</p>
+<div style="display:flex;gap:28px;margin:6px 0 4px">
+  <div><div style="font-family:'Young Serif',serif;font-size:34px;line-height:1.1">
+    {fmt_days(stats['median_days'])}</div><div class="lsr-panel-sub">median stay</div></div>
+  <div><div style="font-family:'Young Serif',serif;font-size:34px;line-height:1.1">
+    {stats['long_stay_rate']:.0%}</div>
+    <div class="lsr-panel-sub">stayed over {days_limit} days</div></div>
+</div>""")
+                st.caption(f"Based on {stats['n']:,} past intakes; "
+                           f"{stats['within_1_day']:.0%} left within 1 day.")
+                if depth:
+                    st.caption("Fewer than "
+                               f"{meta['settings']['similar_min_n']} past intakes matched "
+                               "all four traits, so a broader group is shown.")
 
         if shown is not None and stats is not None:
             t = shown["animal_type"]
-            with st.container(border=True):
-                st.markdown(f"**{ANIMAL_ICON.get(t, '🐾')} How long similar animals stayed**")
+            with st.container(key="curve"):
+                panel_title("How long similar animals stayed",
+                            "Share of past intakes still in the shelter after each day. "
+                            f"Dashed line: day {days_limit}. Hover to read any day.")
                 curves = [("Similar animals", stats["survival"], SERIES)]
                 everyone = meta["similar"]["type"].get(t)
                 if everyone and everyone is not stats:
                     curves.append((f"All {t.lower()}s", everyone["survival"], REFERENCE))
-                st.caption(f"Share of past intakes still in the shelter after each day. "
-                           f"Dashed line: day {days_limit}. Hover to read any day.")
-                survival_chart(curves, days_limit, height=300)
-
-        st.markdown("**Flow of one session**")
-        steps = ["1. Enter intake info", "2. Click Predict",
-                 "3. Read risk, factors and similar cases",
-                 "4. Decide: add to foster / promotion list"]
-        for col, step in zip(st.columns(4), steps):
-            with col, st.container(border=True, height="stretch"):
-                st.caption(step)
+                survival_chart(curves, days_limit, height=280)
 
     if shown is not None:
         with st.expander("Inputs sent to the model (for debugging)"):
@@ -295,132 +367,75 @@ def predict_page():
 
 
 def prediction_card(shown, result, days_limit):
-    with st.container(border=True):
-        p1, p2 = st.columns([3, 2])
-        if shown is None or result["error"]:
-            with p1:
-                st.caption("Prediction")
-                st.markdown("## Long-stay risk: —")
-                st.caption(f"probability of staying longer than {days_limit} days")
-            with p2:
-                st.caption("Risk level")
-                st.markdown(":gray-badge[Low] :gray-badge[Medium] :gray-badge[High]")
-            if result is not None and result["error"]:
-                st.error(f"Could not score this intake: {result['error']}")
-            return
+    bundle = get_model()
+    flag, high = bundle["threshold_flag"], bundle["threshold_high"]
+    if shown is None or result is None or result["error"]:
+        show_html(dial_html(None, None, flag, high))
+        if result is not None and result["error"]:
+            st.error(f"Could not score this intake: {result['error']}")
+        return
 
-        bundle = get_model()               # already loaded by score()
-        flag, high = bundle["threshold_flag"], bundle["threshold_high"]
-        p, level = result["long_stay_probability"], result["risk_level"]
-        t = shown["animal_type"]
-        everyone = meta["similar"]["type"].get(t)
-        with p1:
-            st.caption("Prediction")
-            st.markdown(f"## Long-stay risk: {fmt_pct(p)}")
-            st.caption(f"estimated probability of staying longer than {days_limit} days")
-        with p2:
-            st.caption("Risk level")
-            badges = []
-            for name, (color, icon) in LEVEL_BADGE.items():
-                badges.append(f":{color}-badge[{icon} {name}]" if name == level
-                              else f":gray-badge[{name}]")
-            st.markdown(" ".join(badges))
-        risk_meter(p, flag, high, everyone["long_stay_rate"] if everyone else None,
-                   f"all {t.lower()}s")
-        st.caption(
-            "Medium starts at the cut-off that best separates long from short stays; at High, "
-            f"about half of past animals scored that high stayed over {days_limit} days. "
-            "Trained on 2013-2025 intakes; in 2023-2024, when long stays "
-            "became more common, the model's probabilities ran low, so read the ranking "
-            "more than the exact number.")
-        if result["crowding_filled"]:
-            st.caption(":material/info: Shelter crowding not entered: the typical value for "
-                       f"{MONTHS[shown['intake_month'] - 1]} was used.")
-        if shown["sex"] == "Unknown":
-            note = meta["notes"]["sex_unknown"]
-            st.info(
-                f"**Sex unknown:** of {note['n']:,} past intakes with unknown sex, "
-                f"{note['transfer_share']:.0%} were transferred to another organization and "
-                f"{note['within_1_day']:.0%} left within a day. A low risk here usually means "
-                "a fast transfer, not a quick adoption.", icon=":material/info:")
-
-
-def risk_meter(p, flag, high, average, average_label):
-    draw(risk_meter_spec(p, flag, high, average, average_label))
-
-
-@st.cache_data(show_spinner=False, max_entries=1000)
-def risk_meter_spec(p, flag, high, average, average_label):
-    """Probability as a filled bar on a 0-100% track, with the two level cut-offs
-    (labels below the bar) and the species average (label above it)."""
-    import altair as alt
-    import pandas as pd
-
-    # Vertical layout in pixels: average label (top), bar, cut-off labels (bottom).
-    bar_top, bar_bottom = 24, 40
-    pct = p * 100
-    bar = dict(y=alt.value(bar_top), y2=alt.value(bar_bottom))
-    track = alt.Chart(pd.DataFrame({"x0": [0], "x1": [100]})).mark_bar(
-        color=TRACK, cornerRadius=4).encode(
-        x=alt.X("x0:Q", scale=alt.Scale(domain=[0, 100]), axis=None), x2="x1:Q", **bar)
-    fill = alt.Chart(pd.DataFrame({"x0": [0], "x1": [max(pct, 0.8)], "p": [pct]})).mark_bar(
-        color=SERIES, cornerRadius=4).encode(
-        x="x0:Q", x2="x1:Q", **bar,
-        tooltip=[alt.Tooltip("p:Q", title="Long-stay risk (%)", format=".1f")])
-    # The two cut-offs are close, so the Medium label sits left of its line and the
-    # High label right of its line.
-    cuts = pd.DataFrame({"x": [flag * 100, high * 100],
-                         "label": [f"Medium from {flag:.0%}", f"High from {high:.0%}"],
-                         "align": ["right", "left"], "dx": [-4, 4]})
-    cut_rules = alt.Chart(cuts).mark_rule(color=REFERENCE, strokeDash=[3, 3],
-                                          strokeWidth=1.5).encode(
-        x="x:Q", y=alt.value(bar_top - 2), y2=alt.value(bar_bottom + 12),
-        tooltip=[alt.Tooltip("label:N", title="Risk level")])
-    cut_text = [alt.Chart(cuts.iloc[[k]]).mark_text(
-        align=cuts["align"][k], baseline="middle", dx=int(cuts["dx"][k]),
-        color="#52514e", fontSize=11).encode(x="x:Q", y=alt.value(bar_bottom + 8), text="label:N")
-        for k in range(len(cuts))]
-    layers = [track, fill, cut_rules, *cut_text]
-    if average is not None:
-        avg = pd.DataFrame({"x": [average * 100],
-                            "label": [f"Average for {average_label}: {average:.0%}"]})
-        layers.append(alt.Chart(avg).mark_rule(color="#0b0b0b", strokeWidth=2).encode(
-            x="x:Q", y=alt.value(bar_top - 12), y2=alt.value(bar_bottom + 2),
-            tooltip=[alt.Tooltip("label:N", title=" ")]))
-        layers.append(alt.Chart(avg).mark_text(align="left", baseline="middle", dx=4,
-                                               color="#0b0b0b", fontSize=11).encode(
-            x="x:Q", y=alt.value(bar_top - 10), text="label:N"))
-    return alt.layer(*layers).properties(height=56).configure_view(stroke=None).to_dict()
+    p, level = result["long_stay_probability"], result["risk_level"]
+    t = shown["animal_type"]
+    notes = []
+    below = share_below(p, t) if herd_ready() else None
+    if below is not None:
+        notes.append(f"Scores higher than <b>{below:.0%}</b> of past {t.lower()}s.")
+    if result["crowding_filled"]:
+        notes.append("Shelter crowding was not entered, so the usual level for "
+                     f"{MONTHS[shown['intake_month'] - 1]} was used.")
+    if shown["sex"] == "Unknown":
+        note = meta["notes"]["sex_unknown"]
+        notes.append(f"<b>Sex unknown:</b> of {note['n']:,} past intakes with unknown sex, "
+                     f"{note['transfer_share']:.0%} were transferred to another organization "
+                     f"and {note['within_1_day']:.0%} left within a day. A low score here "
+                     "usually means a fast transfer, not a quick adoption.")
+    notes.append("Long stays became more common from 2023 and the model's percentages ran "
+                 "low then, so the order between animals is more reliable than the exact "
+                 "number.")
+    note_html = "".join(f'<div class="note">{n}</div>' for n in notes)
+    show_html(dial_html(p, level, flag, high, note_html))
 
 
 FACTOR_VALUE = {
     "age": lambda v, s: s["age_text"],
     "shelter crowding": lambda v, s: f"{v:,.0f} animals in the shelter",
+    "intake month": lambda v, s: MONTHS[int(v) - 1],
 }
 
 
 def top_factors(shown, result, factors):
-    st.markdown("**Top factors**")
+    panel_title("What pushes the score up")
     if shown is None:
-        st.caption("Shown after you click Predict.")
+        st.caption("Shown after you score an animal.")
         return
     if result["error"]:
         st.caption("Not available for this input.")
         return
+    baseline = ("a typical intake: a 2-year-old neutered male stray in Normal condition, "
+                "an average breed and colour for the species, an average month and the "
+                "usual crowding")
     if not factors:
-        st.caption("None of the inputs raises this animal's risk above that of a typical "
-                   "intake (2-year-old neutered male stray in Normal condition, usual "
-                   "crowding for the month).")
+        st.caption(f"Nothing about this animal raises its score above {baseline}.")
         return
+    biggest = max(f["raises_probability_by"] for f in factors)
+    rows = []
     for f in factors:
         value = FACTOR_VALUE.get(f["input"], lambda v, s: v)(f["value"], shown)
         pts = f["raises_probability_by"] * 100
         pts_text = f"{pts:.1f}" if pts < 10 else f"{pts:.0f}"
-        st.markdown(f"- **{f['input'].capitalize()}**: {value} (+{pts_text} points)")
-    st.caption("How much each input raises the risk compared with a typical intake "
-               "(2-year-old neutered male stray in Normal condition, usual crowding). "
-               "This describes the model, not the causes of long stays, and is "
-               "approximate because inputs interact.")
+        width = max(4, 100 * f["raises_probability_by"] / biggest)
+        rows.append(f"""
+<div style="margin:10px 0 12px">
+  <div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">
+    <span><b>{f['input'].capitalize()}</b>: {value}</span>
+    <span style="white-space:nowrap;color:#b8352f;font-weight:700">+{pts_text} pts</span></div>
+  <div style="height:8px;background:#eef1ea;border-radius:4px;margin-top:5px;overflow:hidden">
+    <div style="width:{width:.0f}%;height:100%;background:#b8352f;border-radius:4px"></div></div>
+</div>""")
+    show_html("".join(rows))
+    st.caption(f"Points added compared with {baseline}. This describes the model, not the "
+               "causes of long stays, and is approximate because inputs interact.")
 
 
 def weekly_csv(rows):
@@ -494,14 +509,36 @@ def score_batch(data):
     table["Crowding filled"] = out["crowding_filled"].to_numpy()
     table["Notes"] = out["warnings"].to_numpy()
     table["Error"] = out["error"].to_numpy()
+    # Reasons for the highest-ranked rows (shown on the kennel cards).
+    from src.predict import explain_one
+    why = [[] for _ in range(len(table))]
+    for k in range(len(table)):
+        if k >= WALL_MAX or pd.notna(table["Error"].iloc[k]):
+            continue
+        try:
+            for f in explain_one(raw.iloc[rows[k]].dropna().to_dict(), get_model()):
+                value = MONTHS[int(f["value"]) - 1] if f["input"] == "intake month" else (
+                    f"{f['value']:,.0f} animals in the shelter"
+                    if f["input"] == "shelter crowding" else (
+                    f"{f['value'] / 365.25:.1f} years" if f["input"] == "age"
+                    and f["value"] >= 365.25 else (f"{f['value']:.0f} days"
+                                                   if f["input"] == "age" else f["value"])))
+                why[k].append(f"{f['input'].capitalize()}: {value} "
+                              f"(+{f['raises_probability_by'] * 100:.0f} pts)")
+        except ValueError:
+            pass
+    table["Why"] = why
     ok = table["Error"].isna()
     return table[ok].reset_index(drop=True), table[~ok].reset_index(drop=True), None
 
 
 def weekly_page():
     days_limit = meta["settings"]["long_stay_days"]
-    st.markdown("**Weekly list: rank this week's intakes by long-stay risk**")
-    st.caption("Upload a CSV with one row per intake. Columns and accepted values are in "
+    hero("This week's arrivals, most in need first",
+         "Upload the week's intakes and set how many foster homes or promotion slots you "
+         "have. The animals most likely to stay over "
+         f"{days_limit} days come first, each with the reasons behind its score.")
+    st.caption("One row per intake. Columns and accepted values are in "
                "`docs/model_interface.md`; an Austin Animal Center intake export works as is. "
                "The shelter-crowding columns are optional.")
 
@@ -550,12 +587,25 @@ def weekly_page():
         s1, s2 = st.columns([1, 3], vertical_alignment="bottom")
         slots = s1.number_input("Promotion / foster slots this week", min_value=0,
                                 max_value=n_ok, step=1, key="wl_slots")
-        s2.caption(f"The {slots} highest-risk intakes are marked. Risk = estimated probability "
+        s2.caption(f"The {slots} highest-risk intakes get a slot. Risk = estimated probability "
                    f"of staying longer than {days_limit} days.")
         view = scored.copy()
         view.insert(1, "Slot", view["Rank"] <= slots)
+        top = view[view["Slot"]].head(WALL_MAX)
+        if len(top):
+            cards = [{"rank": int(r["Rank"]), "id": r["Animal ID"],
+                      "species": str(r.get("Type", "") or ""),
+                      "age": str(r.get("Age", "unknown age")),
+                      "breed": str(r.get("Breed", "") or ""),
+                      "intake": f"{r.get('Intake type', '')}, {r.get('Condition', '')}".strip(", "),
+                      "risk": float(r["Risk %"]) / 100,
+                      "level": next(k for k, v in LEVEL_TEXT.items() if v == r["Level"]),
+                      "why": r["Why"]} for _, r in top.iterrows()]
+            show_html(kennel_cards_html(cards))
+            if slots > WALL_MAX:
+                st.caption(f"Cards show the first {WALL_MAX}; the table lists all {slots}.")
         st.dataframe(
-            view.drop(columns=["Error"]), hide_index=True, width="stretch",
+            view.drop(columns=["Error", "Why"]), hide_index=True, width="stretch",
             column_config={
                 "Rank": st.column_config.NumberColumn(width="small"),
                 "Slot": st.column_config.CheckboxColumn(width="small",
@@ -587,8 +637,10 @@ def weekly_page():
             st.markdown(f"**Could not score {len(failed):,} row(s)**")
             st.dataframe(failed[["Upload row", "Animal ID", "Error"]], hide_index=True,
                          width="stretch")
+    failed = failed.drop(columns=["Why"])
 
-    result = scored.assign(**{"Slot": scored["Rank"] <= (slots if n_ok else 0)})
+    result = scored.drop(columns=["Why"]).assign(
+        **{"Slot": scored["Rank"] <= (slots if n_ok else 0)})
     import pandas as pd
     st.download_button(
         "Download ranked list (CSV)",
@@ -599,11 +651,27 @@ def weekly_page():
 
 def explore_page():
     days_limit = meta["settings"]["long_stay_days"]
-    st.markdown("**Filters**")
+    v = meta["version"]
+    hero("Eleven years through one front door",
+         f"{v['source_rows']:,} cats and dogs arrived at the Austin Animal Center between "
+         f"{v['intake_from'][:4]} and {v['intake_to'][:4]}. Most left within days; one in "
+         f"five stayed longer than {days_limit} days. Filter by animal, age and intake type "
+         "to see who waits.")
     f1, f2, f3 = st.columns(3)
     t = f1.selectbox("Animal type", [ALL] + meta["dropdowns"]["Animal Type"], key="ex_type")
-    a = f2.selectbox("Age group", [ALL] + meta["age"]["group_labels"], key="ex_age")
+    a = f2.selectbox("Age group", [ALL] + meta["age"]["group_labels"], key="ex_age",
+                     format_func=lambda g: AGE_DISPLAY.get(g, g))
     i = f3.selectbox("Intake type", [ALL] + meta["dropdowns"]["Intake Type"], key="ex_intake")
+
+    river = river_data() if (ROOT / "app" / "static" / "river.json").exists() else None
+    if river and t in river["series"]:
+        with st.container(key="river"):
+            who = "cats and dogs" if t == ALL else f"{t.lower()}s"
+            panel_title(f"Every week of {who}, 2013 to 2024",
+                        "The width of the stream is the number of arrivals that week, split by "
+                        "how long they ended up staying (the darker bands stayed over "
+                        f"{days_limit} days). Only the animal type filter applies here.")
+            component("river.html", {"river": river, "species": t}, height=300)
 
     s = meta["explore"].get(f"{t}|{a}|{i}")
     if s is None:
@@ -753,7 +821,7 @@ def survival_spec(curves, days_limit, height):
                           "t": [f"{at_limit:.0f}% still there on day {days_limit}"]})
     marker = alt.Chart(label).mark_point(filled=True, size=60, color=curves[0][2]).encode(
         x="x:Q", y="y0:Q")
-    note = alt.Chart(label).mark_text(align="left", dx=6, color="#0b0b0b", fontSize=12,
+    note = alt.Chart(label).mark_text(align="left", dx=6, color=INK, fontSize=12,
                                       fontWeight="bold").encode(x="x:Q", y="y:Q", text="t:N")
     return (lines + threshold + cross + hit + dots + marker + note).properties(
         height=height).to_dict()
@@ -833,7 +901,7 @@ def trend_spec(data, days_limit):
         mark = pd.DataFrame({"year": [2020], "label": ["2020: COVID-19, intakes fell sharply"]})
         layers.append(alt.Chart(mark).mark_rule(color=REFERENCE, strokeDash=[4, 4]).encode(
             x="year:O"))
-        layers.append(alt.Chart(mark).mark_text(align="left", dx=6, y=8, color="#52514e",
+        layers.append(alt.Chart(mark).mark_text(align="left", dx=6, y=8, color=REFERENCE,
                                                 fontSize=11).encode(x="year:O", text="label:N"))
     return alt.layer(*layers).properties(height=260).to_dict()
 
@@ -897,13 +965,21 @@ for k in list(st.session_state):
     if k.startswith(("in_", "ex_", "wl_")):
         st.session_state[k] = st.session_state[k]
 
-# Header bar as in the sketch: title on the left, Predict / Explore on the right.
+show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
+
+# Header bar as in the sketch: title on the left, the three screens on the right.
+PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#3a4da8">'
+       '<ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/>'
+       '<ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/>'
+       '<path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4'
+       'c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></g></svg>')
 h1, h2 = st.columns([3, 2], vertical_alignment="center")
-h1.markdown("## Shelter Long-Stay Risk")
+with h1:
+    show_html(f'<div class="lsr-mast"><span class="mark">{PAW}Shelter Long-Stay Risk</span>'
+              '<span class="place">Cats and dogs at the Austin Animal Center</span></div>')
 screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],
                               default="Predict", key="screen",
                               label_visibility="collapsed", width="stretch")
-st.divider()
 if screen == "Explore":
     explore_page()
 elif screen == "Weekly list":

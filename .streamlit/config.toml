@@ -1,10 +1,31 @@
 # Streamlit settings for the app (read when running from the repo root:
 #   uv run streamlit run app/app.py)
+#
+# Look: a light, warm "kennel card" style for shelter staff. Colours are taken from
+# Austin's own landscape: limestone paper, slate ink, bluebonnet blue, live-oak sage,
+# marigold and cardinal red for the risk levels. The animated pieces (app/components)
+# use the same colours, so the theme is fixed to light.
 
 [theme]
-# Blue accent for buttons, toggles and focus states, matching the chart color.
-# Only the accent is set, so Streamlit's light and dark modes both keep working.
-primaryColor = "#2a78d6"
+base = "light"
+primaryColor = "#3a4da8"             # bluebonnet
+backgroundColor = "#fbfcf9"          # limestone paper
+secondaryBackgroundColor = "#eef1ea"
+textColor = "#22313a"                # slate ink
+borderColor = "#dfe4dc"
+linkColor = "#3a4da8"
+greenColor = "#5f8a68"
+orangeColor = "#d99023"
+redColor = "#b8352f"
+blueColor = "#3a4da8"
+# Atkinson Hyperlegible was designed for legibility; Young Serif gives headings warmth.
+font = "Atkinson Hyperlegible:https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap"
+headingFont = "Young Serif:https://fonts.googleapis.com/css2?family=Young+Serif&display=swap"
+headingFontWeights = 400
+baseRadius = "0.6rem"
+buttonRadius = "full"
+showWidgetBorder = true
+chartCategoricalColors = ["#3a4da8", "#5d6b72", "#93a596", "#d99023", "#b8352f"]
 
 [browser]
 gatherUsageStats = false
@@ -12,3 +33,5 @@ gatherUsageStats = false
 [server]
 # Weekly list uploads are capped at 5,000 rows (about 1 MB), so 20 MB is plenty.
 maxUploadSize = 20
+# Serves app/static/ (data for the animated views, built by src/build_app_visuals.py).
+enableStaticServing = true

@@ -1,0 +1,80 @@
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Young+Serif&display=swap');
+
+/* Page styles on top of the theme in .streamlit/config.toml.
+   Keyed containers (st.container(key=...)) get a "st-key-<key>" class, which is what
+   most rules below target, so Streamlit's own layout stays untouched. */
+
+:root {
+  --paper: #fbfcf9; --paper-2: #eef1ea; --card: #ffffff;
+  --ink: #22313a; --ink-soft: #5d6b72; --rule: #dfe4dc;
+  --bluebonnet: #3a4da8; --sage: #5f8a68; --marigold: #d99023; --cardinal: #b8352f;
+  --serif: 'Young Serif', Georgia, serif;
+}
+
+/* Page frame */
+[data-testid="stHeader"] { background: transparent; }
+.block-container, [data-testid="stMainBlockContainer"] {
+  padding-top: 2.2rem; max-width: 1240px;
+}
+
+/* Masthead */
+.lsr-mast { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.lsr-mast .mark { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); }
+.lsr-mast .mark svg { width: 26px; height: 26px; vertical-align: -3px; margin-right: 8px; }
+.lsr-mast .place { color: var(--ink-soft); font-size: 15px; }
+
+/* Hero headline on each screen */
+.lsr-hero { margin: 1.2rem 0 0.2rem; max-width: 1100px; }
+.lsr-hero h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 4vw, 50px);
+  line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 0.9rem; padding: 0; color: var(--ink);
+  text-wrap: balance; }
+.lsr-hero p { font-size: 17px; line-height: 1.55; color: var(--ink-soft); margin: 0; max-width: 78ch; }
+.lsr-hero p strong { color: var(--ink); font-weight: 700; }
+
+/* The intake form, styled as a kennel card: punched hole, clip strip, ruled paper */
+.st-key-kennel {
+  background: var(--card); border: 1px solid var(--rule); border-radius: 14px;
+  padding: 2.6rem 1.25rem 1.25rem !important; position: relative;
+  box-shadow: 0 1px 0 var(--rule), 0 14px 30px -22px rgba(34, 49, 58, .45);
+  background-image: linear-gradient(var(--bluebonnet), var(--bluebonnet));
+  background-size: 100% 8px; background-repeat: no-repeat;
+}
+.st-key-kennel::before {             /* the punched hole the card hangs from */
+  content: ""; position: absolute; top: 18px; left: 50%; width: 22px; height: 22px;
+  margin-left: -11px; border-radius: 50%; background: var(--paper);
+  box-shadow: inset 0 1px 3px rgba(34, 49, 58, .35);
+}
+.lsr-card-title { font-family: var(--serif); font-size: 22px; margin: 0.2rem 0 0.1rem; }
+.lsr-card-sub { color: var(--ink-soft); font-size: 14px; margin-bottom: 0.4rem; }
+
+/* Result panels */
+.st-key-result, .st-key-field, .st-key-factors, .st-key-similar, .st-key-curve,
+.st-key-river, .st-key-weekly-top, .st-key-explore-facts {
+  background: var(--card); border: 1px solid var(--rule); border-radius: 14px;
+  padding: 1.1rem 1.25rem !important;
+}
+.st-key-field { padding: 1.1rem 1.25rem 0.6rem !important; }
+.lsr-panel-title { font-family: var(--serif); font-size: 21px; line-height: 1.2; margin: 0 0 0.25rem; }
+.lsr-panel-sub { color: var(--ink-soft); font-size: 14.5px; line-height: 1.5; margin: 0 0 0.4rem; }
+
+/* Primary button: a solid bluebonnet pill */
+[data-testid="stBaseButton-primary"] { font-weight: 700; letter-spacing: .01em;
+  box-shadow: 0 6px 16px -8px rgba(58, 77, 168, .8); }
+
+/* Screen switcher */
+[data-testid="stButtonGroup"] button { font-weight: 700; }
+
+/* Metrics read like the numbers on a kennel card */
+[data-testid="stMetricValue"] { font-family: var(--serif); font-weight: 400; }
+[data-testid="stMetricLabel"] p { color: var(--ink-soft); }
+
+/* Captions a little larger for legibility on a projector */
+[data-testid="stCaptionContainer"] { font-size: 14px; }
+
+/* Expanders sit quietly */
+[data-testid="stExpander"] details { border-color: var(--rule); background: transparent; }
+
+@media (max-width: 640px) {
+  .lsr-hero h1 { font-size: 32px; }
+  .st-key-kennel { padding: 2.4rem 0.9rem 1rem !important; }
+}

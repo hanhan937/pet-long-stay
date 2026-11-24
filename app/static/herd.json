@@ -1,0 +1,34 @@
+{
+ "n": 162320,
+ "bytes_per_animal": 3,
+ "layout": "byte0 = round(score * 255); byte1 bit0 = stayed > 30 days, bit1 = dog, bits2-4 = age group; byte2 low 4 bits = intake type, high 4 = condition",
+ "age_groups": [
+  "under 2 months",
+  "2-12 months",
+  "1-7 years",
+  "7+ years",
+  "unknown"
+ ],
+ "intake_types": [
+  "Stray",
+  "Owner Surrender",
+  "Public Assist",
+  "Abandoned",
+  "Euthanasia Request",
+  "other"
+ ],
+ "conditions": [
+  "Normal",
+  "Injured",
+  "Sick",
+  "Nursing",
+  "Neonatal",
+  "Medical",
+  "Other",
+  "Aged",
+  "Pregnant",
+  "Feral"
+ ],
+ "score": "out-of-fold, 3-fold CV grouped by Animal ID, final model settings",
+ "oof_auc": 0.818
+}
