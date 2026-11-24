@@ -56,8 +56,7 @@ SEQUENTIAL = ["#e6eaf6", "#24337f"]   # one hue, light -> dark (heatmap)
 # Age groups as shown to people. The data puts exactly 1 year in the younger group.
 AGE_DISPLAY = {"under 2 months": "under 2 months", "2-12 months": "2 months to 1 year",
                "1-7 years": "over 1 to 7 years", "7+ years": "over 7 years"}
-ANIMAL_ICON = {"Dog": "🐶", "Cat": "🐱"}
-LEVEL_TEXT = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "🟢 Low"}   # icon + label
+LEVEL_TEXT = {"High": "High", "Medium": "Medium", "Low": "Low"}
 WEEKLY_MAX_ROWS = 5000
 WALL_MAX = 24              # kennel cards shown at most (the table lists every row)
 # Weekly list: columns of the template / sample file (names from docs/model_interface.md).
@@ -310,8 +309,8 @@ def predict_page():
                 how = ("One ridge per age group; in each column the blue base stayed over "
                        f"{days_limit} days, the green top left sooner.")
                 if result is not None and not result["error"]:
-                    sub = (f"Each dot is a past cat or dog, placed by its score. {how} The red "
-                           f"beam is this animal; darker dots are past {text}.")
+                    sub = (f"The red beam is this {shown['animal_type'].lower()}. Darker dots are "
+                           f"past {text}. {how}")
                 else:
                     sub = (f"Each dot is a past cat or dog, placed by its score. {how} "
                            "Hover for numbers, drag to turn.")
@@ -335,10 +334,10 @@ def predict_page():
             else:
                 show_html(f"""
 <p class="lsr-panel-sub">Past intakes of {text}.</p>
-<div style="display:flex;gap:28px;margin:6px 0 4px">
-  <div><div style="font-family:'Young Serif',serif;font-size:34px;line-height:1.1">
+<div style="display:flex;gap:28px;margin:6px 0 4px;flex-wrap:wrap">
+  <div><div style="font-weight:800;letter-spacing:-0.03em;font-size:30px;line-height:1.1;white-space:nowrap">
     {fmt_days(stats['median_days'])}</div><div class="lsr-panel-sub">median stay</div></div>
-  <div><div style="font-family:'Young Serif',serif;font-size:34px;line-height:1.1">
+  <div><div style="font-weight:800;letter-spacing:-0.03em;font-size:30px;line-height:1.1;white-space:nowrap">
     {stats['long_stay_rate']:.0%}</div>
     <div class="lsr-panel-sub">stayed over {days_limit} days</div></div>
 </div>""")
@@ -573,7 +572,7 @@ def weekly_page():
 
     n_ok = len(scored)
     counts = scored["Level"].value_counts()
-    with st.container(border=True):
+    with st.container(key="panel_weekly_counts"):
         k = st.columns(5)
         k[0].metric("Intakes scored", f"{n_ok:,}")
         for col, level in zip(k[1:4], ["High", "Medium", "Low"]):
@@ -633,7 +632,7 @@ def weekly_page():
             st.caption(f":material/info: {n}")
 
     if len(failed):
-        with st.container(border=True):
+        with st.container(key="panel_weekly_failed"):
             st.markdown(f"**Could not score {len(failed):,} row(s)**")
             st.dataframe(failed[["Upload row", "Animal ID", "Error"]], hide_index=True,
                          width="stretch")
@@ -679,7 +678,7 @@ def explore_page():
                 "selection. Try a broader filter.")
         return
 
-    with st.container(border=True):
+    with st.container(key="panel_explore_facts"):
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Intakes", f"{s['n']:,}")
         k2.metric("Median stay", fmt_days(s["median_days"]))
@@ -687,7 +686,7 @@ def explore_page():
         k4.metric(f"Stay > {days_limit} days", f"{s['long_stay_rate']:.1%}")
 
     c1, c2 = st.columns(2, gap="large")
-    with c1, st.container(border=True):
+    with c1, st.container(key="panel_explore_groups"):
         st.markdown("**Long-stay rate by group**")
         dim = st.selectbox("Group by", list(s["by_group"]), label_visibility="collapsed",
                            key="ex_dim")
@@ -699,23 +698,23 @@ def explore_page():
         else:
             group_rate_chart(rows, dim, s, days_limit)
 
-    with c2, st.container(border=True):
+    with c2, st.container(key="panel_explore_hist"):
         length_of_stay_chart(s, days_limit)
 
     c3, c4 = st.columns(2, gap="large")
-    with c3, st.container(border=True):
+    with c3, st.container(key="panel_explore_curve"):
         st.markdown("**Still in the shelter after X days**")
         st.caption(f"Share of this selection still in the shelter after each day. "
                    f"Dashed line: day {days_limit}. Hover to read any day.")
         survival_chart([("This selection", s["survival"], SERIES)], days_limit, height=300)
-    with c4, st.container(border=True):
+    with c4, st.container(key="panel_explore_season"):
         st.markdown("**Seasons: long-stay rate by intake month**")
         st.caption(f"Rows are age groups, so the age filter does not apply here. "
                    f"Darker = more animals staying > {days_limit} days. Blank cells have "
                    f"fewer than {meta['settings']['min_group_n']} intakes.")
         seasonal_heatmap(meta["seasonal"][f"{t}|{i}"], days_limit)
 
-    with st.container(border=True):
+    with st.container(key="panel_explore_trend"):
         st.markdown("**Long-stay rate by year of intake**")
         partial = meta["settings"]["partial_years"]
         st.caption(
@@ -730,8 +729,21 @@ def explore_page():
 # schema, which took ~0.3 s per Explore run. So each *_spec function returns the finished
 # spec as a plain dict and is cached by its inputs; draw() sends that dict straight to
 # st.vega_lite_chart. A page switch or a repeated filter then skips Altair entirely.
+CHART_CONFIG = {           # matches .streamlit/config.toml and app/theme.css
+    "background": "transparent", "font": "Plus Jakarta Sans",
+    "view": {"stroke": None},
+    "axis": {"labelColor": "#5b6970", "titleColor": "#5b6970", "labelFontSize": 12,
+             "titleFontSize": 12, "titleFontWeight": 600, "gridColor": "#eef1ea",
+             "domainColor": "#e1e6df", "tickColor": "#e1e6df", "labelPadding": 6},
+    "legend": {"labelColor": "#1f2d35", "labelFontSize": 12, "titleColor": "#5b6970",
+               "symbolType": "circle"},
+    "text": {"font": "Plus Jakarta Sans"},
+}
+
+
 def draw(spec):
-    st.vega_lite_chart(spec, width="stretch")
+    spec = {**spec, "config": {**spec.get("config", {}), **CHART_CONFIG}}
+    st.vega_lite_chart(spec, width="stretch", theme=None)
 
 
 @st.cache_data(show_spinner=False, max_entries=500)
@@ -968,15 +980,16 @@ for k in list(st.session_state):
 show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
 
 # Header bar as in the sketch: title on the left, the three screens on the right.
-PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#3a4da8">'
+PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ffffff">'
        '<ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/>'
        '<ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/>'
        '<path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4'
        'c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></g></svg>')
 h1, h2 = st.columns([3, 2], vertical_alignment="center")
 with h1:
-    show_html(f'<div class="lsr-mast"><span class="mark">{PAW}Shelter Long-Stay Risk</span>'
-              '<span class="place">Cats and dogs at the Austin Animal Center</span></div>')
+    show_html(f'<div class="lsr-mast"><span class="badge">{PAW}</span><span>'
+              '<div class="name">Shelter Long-Stay Risk</div>'
+              '<div class="place">Cats and dogs at the Austin Animal Center</div></span></div>')
 screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],
                               default="Predict", key="screen",
                               label_visibility="collapsed", width="stretch")

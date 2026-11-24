@@ -9,19 +9,19 @@
 [theme]
 base = "light"
 primaryColor = "#3a4da8"             # bluebonnet
-backgroundColor = "#fbfcf9"          # limestone paper
+backgroundColor = "#f2f4ef"          # limestone paper
 secondaryBackgroundColor = "#eef1ea"
-textColor = "#22313a"                # slate ink
+textColor = "#1f2d35"                # slate ink
 borderColor = "#dfe4dc"
 linkColor = "#3a4da8"
 greenColor = "#5f8a68"
 orangeColor = "#d99023"
 redColor = "#b8352f"
 blueColor = "#3a4da8"
-# Atkinson Hyperlegible was designed for legibility; Young Serif gives headings warmth.
-font = "Atkinson Hyperlegible:https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap"
-headingFont = "Young Serif:https://fonts.googleapis.com/css2?family=Young+Serif&display=swap"
-headingFontWeights = 400
+# One family throughout: a friendly, modern sans with clear figures; hierarchy comes from weight.
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+headingFontWeights = 800
 baseRadius = "0.6rem"
 buttonRadius = "full"
 showWidgetBorder = true
