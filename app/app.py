@@ -1,16 +1,23 @@
-"""Shelter Long-Stay Risk - Streamlit app (layout follows the proposal Section 5 sketch).
+"""Shelter Long-Stay Risk - Streamlit app.
 
 Run from the repo root:
     uv run streamlit run app/app.py
 
-Three screens:
-  - Predict: intake form on the left; prediction card, top factors and similar
-    past animals on the right.
+Three screens (Predict and Explore started from the proposal Section 5 sketch; the
+Weekly list and the animated views were added later):
+  - Predict: intake form on the left; on the right a 3D field of every past animal,
+    the risk dial, top factors and similar past animals.
   - Weekly list: upload a CSV of intakes (or use the made-up sample); the model ranks
-    them by long-stay risk (predict_batch), marks the top N for promotion / foster
-    slots, lists rows it could not score, and offers the ranking as a CSV download.
-  - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram,
-    "still in the shelter" curve, seasonal heatmap and the trend by intake year.
+    them by long-stay risk (predict_batch), gives the top N promotion / foster slots
+    (shown as cards with their reasons), lists rows it could not score, and offers the
+    ranking as a CSV download.
+  - Explore: a weekly stream of intakes since 2013, filters, key facts, long-stay rate
+    by group, length-of-stay histogram, "still in the shelter" curve, seasonal heatmap
+    and the trend by intake year.
+
+The 3D field and the weekly stream load three.js / d3 from the jsDelivr CDN and need
+WebGL (3D field); without them their panels show a short message and everything else
+still works.
 
 The app reads app/app_metadata.json (historical statistics, built by
 src/build_app_metadata.py) and the committed model in models/ through src/predict.py
@@ -27,14 +34,16 @@ from pathlib import Path
 
 import streamlit as st
 
-from app_visuals import (component, dial_html, herd_info, herd_ready, kennel_cards_html,
-                         river_data, show_html)
+from app_visuals import (LOGO_SVG, component, dial_html, empty_state_html, herd_info,
+                         herd_ready, kennel_avatar_html, kennel_cards_html, river_data,
+                         show_html)
 
-# altair and pandas take ~3 s to import on a cold start, and nothing can be drawn while
-# a module-level import runs. They are only needed for charts, so they are imported inside
-# the chart functions, and preloaded at the very END of the script (see the bottom of this
-# file): by then the page has already been sent to the browser, so the form appears first
-# and the import finishes while the user fills it in.
+# pandas, scikit-learn and altair take ~4 s to import on a cold start, and nothing can be
+# drawn while a module-level import runs. So they are imported inside the functions that
+# need them, and preloaded at the very END of the script (see the bottom of this file):
+# by then the page has been sent to the browser, so the form appears first. (Loading them
+# on a background thread instead was tried and made things worse: the imports hold the
+# GIL and starve the server thread that sends the page, so it arrived seconds later.)
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:    # `streamlit run app/app.py` puts only app/ on the path
@@ -248,6 +257,7 @@ def predict_page():
     left, right = st.columns([1, 2.15], gap="large")
 
     with left, st.container(key="kennel"):
+        avatar_slot = st.empty()          # filled below, once the inputs are known
         show_html('<div class="lsr-card-title">Kennel card</div>'
                   '<div class="lsr-card-sub">What staff know at intake</div>')
         animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
@@ -290,7 +300,13 @@ def predict_page():
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
+        st.session_state["score_clicks"] = st.session_state.get("score_clicks", 0) + 1
     shown = st.session_state.get("predicted_inputs")
+    # The drawing follows the form as it is filled in; on a click it blinks and wiggles.
+    with avatar_slot:
+        show_html(kennel_avatar_html(animal_type, days, color, meta["age"]["group_bins_days"],
+                                     animate=clicked,
+                                     nonce=st.session_state.get("score_clicks", 0)))
 
     with right:
         if shown is not None and shown != inputs:
@@ -366,12 +382,16 @@ def predict_page():
 
 
 def prediction_card(shown, result, days_limit):
-    bundle = get_model()
+    if shown is None or result is None:
+        # Nothing scored yet. This must not load the model: on a cold start that would
+        # hold up the rest of the first page by ~2 s (it is preloaded at the end instead).
+        show_html(empty_state_html(meta["version"]["source_rows"]))
+        return
+    bundle = get_model()                  # already loaded by score()
     flag, high = bundle["threshold_flag"], bundle["threshold_high"]
-    if shown is None or result is None or result["error"]:
-        show_html(dial_html(None, None, flag, high))
-        if result is not None and result["error"]:
-            st.error(f"Could not score this intake: {result['error']}")
+    if result["error"]:
+        show_html(dial_html(None, None, flag, high, days_limit))
+        st.error(f"Could not score this intake: {result['error']}")
         return
 
     p, level = result["long_stay_probability"], result["risk_level"]
@@ -393,7 +413,7 @@ def prediction_card(shown, result, days_limit):
                  "low then, so the order between animals is more reliable than the exact "
                  "number.")
     note_html = "".join(f'<div class="note">{n}</div>' for n in notes)
-    show_html(dial_html(p, level, flag, high, note_html))
+    show_html(dial_html(p, level, flag, high, days_limit, note_html))
 
 
 FACTOR_VALUE = {
@@ -440,6 +460,20 @@ def top_factors(shown, result, factors):
 def weekly_csv(rows):
     import pandas as pd
     return pd.DataFrame(rows, columns=WEEKLY_COLUMNS).to_csv(index=False).encode("utf-8")
+
+
+def factor_value_text(f):
+    """An explain_one value as shown on a Weekly list card (the raw upload has no form
+    text to reuse, unlike the Predict screen)."""
+    year = meta["age"]["unit_days"]["year"]
+    if f["input"] == "intake month":
+        return MONTHS[int(f["value"]) - 1]
+    if f["input"] == "shelter crowding":
+        return f"{f['value']:,.0f} animals in the shelter"
+    if f["input"] == "age":
+        days = f["value"]
+        return f"{days / year:.1f} years" if days >= year else f"{days:.0f} days"
+    return str(f["value"])
 
 
 @st.cache_data(show_spinner=False, max_entries=20)
@@ -498,7 +532,7 @@ def score_batch(data):
         "Upload row": rows + 1,
     })
     for canon, label in [("Animal Type", "Type"), ("Age upon Intake", "Age"),
-                         ("Sex upon Intake", "Sex"), ("Breed", "Breed"),
+                         ("Sex upon Intake", "Sex"), ("Breed", "Breed"), ("Color", "Color"),
                          ("Intake Type", "Intake type"), ("Intake Condition", "Condition")]:
         c = column(canon) or (column("age_days") if canon == "Age upon Intake" else None)
         if c:
@@ -515,15 +549,9 @@ def score_batch(data):
         if k >= WALL_MAX or pd.notna(table["Error"].iloc[k]):
             continue
         try:
-            for f in explain_one(raw.iloc[rows[k]].dropna().to_dict(), get_model()):
-                value = MONTHS[int(f["value"]) - 1] if f["input"] == "intake month" else (
-                    f"{f['value']:,.0f} animals in the shelter"
-                    if f["input"] == "shelter crowding" else (
-                    f"{f['value'] / 365.25:.1f} years" if f["input"] == "age"
-                    and f["value"] >= 365.25 else (f"{f['value']:.0f} days"
-                                                   if f["input"] == "age" else f["value"])))
-                why[k].append(f"{f['input'].capitalize()}: {value} "
-                              f"(+{f['raises_probability_by'] * 100:.0f} pts)")
+            why[k] = [{"input": f["input"].capitalize(), "value": factor_value_text(f),
+                       "points": f["raises_probability_by"] * 100}
+                      for f in explain_one(raw.iloc[rows[k]].dropna().to_dict(), get_model())]
         except ValueError:
             pass
     table["Why"] = why
@@ -592,15 +620,18 @@ def weekly_page():
         view.insert(1, "Slot", view["Rank"] <= slots)
         top = view[view["Slot"]].head(WALL_MAX)
         if len(top):
+            from src.features import parse_age
             cards = [{"rank": int(r["Rank"]), "id": r["Animal ID"],
                       "species": str(r.get("Type", "") or ""),
                       "age": str(r.get("Age", "unknown age")),
+                      "age_days": parse_age(r.get("Age")),
                       "breed": str(r.get("Breed", "") or ""),
+                      "color": str(r.get("Color", "") or ""),
                       "intake": f"{r.get('Intake type', '')}, {r.get('Condition', '')}".strip(", "),
                       "risk": float(r["Risk %"]) / 100,
                       "level": next(k for k, v in LEVEL_TEXT.items() if v == r["Level"]),
                       "why": r["Why"]} for _, r in top.iterrows()]
-            show_html(kennel_cards_html(cards))
+            show_html(kennel_cards_html(cards, days_limit, meta["age"]["group_bins_days"]))
             if slots > WALL_MAX:
                 st.caption(f"Cards show the first {WALL_MAX}; the table lists all {slots}.")
         st.dataframe(
@@ -979,15 +1010,10 @@ for k in list(st.session_state):
 
 show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
 
-# Header bar as in the sketch: title on the left, the three screens on the right.
-PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ffffff">'
-       '<ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/>'
-       '<ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/>'
-       '<path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4'
-       'c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></g></svg>')
+# Header bar: title on the left, the three screens on the right.
 h1, h2 = st.columns([3, 2], vertical_alignment="center")
 with h1:
-    show_html(f'<div class="lsr-mast"><span class="badge">{PAW}</span><span>'
+    show_html(f'<div class="lsr-mast"><span class="badge">{LOGO_SVG}</span><span>'
               '<div class="name">Shelter Long-Stay Risk</div>'
               '<div class="place">Cats and dogs at the Austin Animal Center</div></span></div>')
 screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],
@@ -1010,7 +1036,9 @@ st.caption(
 )
 
 # Preload the chart libraries and the model after the page has been drawn (first run
-# only; afterwards they are cached and this is a no-op), so the first Predict is fast.
+# only; afterwards they are cached and this is a no-op), so the first Score and the first
+# Explore visit are fast. A click during these few seconds waits for them; the paw-print
+# bar at the top (app/theme.css) shows that the app is busy.
 if "altair" not in sys.modules:
     import altair  # noqa: F401
     import pandas  # noqa: F401

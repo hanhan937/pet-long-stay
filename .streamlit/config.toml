@@ -2,17 +2,17 @@
 #   uv run streamlit run app/app.py)
 #
 # Look: a light, warm "kennel card" style for shelter staff. Colours are taken from
-# Austin's own landscape: limestone paper, slate ink, bluebonnet blue, live-oak sage,
+# Austin's own landscape: warm cream paper, slate ink, bluebonnet blue, live-oak sage,
 # marigold and cardinal red for the risk levels. The animated pieces (app/components)
 # use the same colours, so the theme is fixed to light.
 
 [theme]
 base = "light"
 primaryColor = "#3a4da8"             # bluebonnet
-backgroundColor = "#f2f4ef"          # limestone paper
-secondaryBackgroundColor = "#eef1ea"
+backgroundColor = "#fbf6ee"          # warm cream paper
+secondaryBackgroundColor = "#f4eee4"
 textColor = "#1f2d35"                # slate ink
-borderColor = "#dfe4dc"
+borderColor = "#e9e1d4"
 linkColor = "#3a4da8"
 greenColor = "#5f8a68"
 orangeColor = "#d99023"
@@ -35,3 +35,8 @@ gatherUsageStats = false
 maxUploadSize = 20
 # Serves app/static/ (data for the animated views, built by src/build_app_visuals.py).
 enableStaticServing = true
+# The file watcher (auto-rerun when a source file is saved) checks every imported module
+# after each new browser session's first run. With scikit-learn, pandas and altair loaded
+# that is thousands of modules: measured ~4.6 s of "running" on every page open, during
+# which clicks wait. It is off; after editing the code, restart the app to see changes.
+fileWatcherType = "none"
