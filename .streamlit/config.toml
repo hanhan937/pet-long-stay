@@ -35,3 +35,8 @@ gatherUsageStats = false
 maxUploadSize = 20
 # Serves app/static/ (data for the animated views, built by src/build_app_visuals.py).
 enableStaticServing = true
+# The file watcher (auto-rerun when a source file is saved) checks every imported module
+# after each new browser session's first run. With scikit-learn, pandas and altair loaded
+# that is thousands of modules: measured ~4.6 s of "running" on every page open, during
+# which clicks wait. It is off; after editing the code, restart the app to see changes.
+fileWatcherType = "none"

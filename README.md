@@ -93,6 +93,9 @@ animal and weekly batch ranking, input fields, risk levels, error handling):
 uv run streamlit run app/app.py
 ```
 
+Streamlit's file watcher is turned off in `.streamlit/config.toml` (it made every page
+open ~4.6 s slower), so after editing the code, stop the app (Ctrl+C) and start it again.
+
 Three screens. Predict and Explore started from the proposal Section 5 sketch; the Weekly
 list and the animated views were added later.
 
