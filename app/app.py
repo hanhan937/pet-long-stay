@@ -1,16 +1,23 @@
-"""Shelter Long-Stay Risk - Streamlit app (layout follows the proposal Section 5 sketch).
+"""Shelter Long-Stay Risk - Streamlit app.
 
 Run from the repo root:
     uv run streamlit run app/app.py
 
-Three screens:
-  - Predict: intake form on the left; prediction card, top factors and similar
-    past animals on the right.
+Three screens (Predict and Explore started from the proposal Section 5 sketch; the
+Weekly list and the animated views were added later):
+  - Predict: intake form on the left; on the right a 3D field of every past animal,
+    the risk dial, top factors and similar past animals.
   - Weekly list: upload a CSV of intakes (or use the made-up sample); the model ranks
-    them by long-stay risk (predict_batch), marks the top N for promotion / foster
-    slots, lists rows it could not score, and offers the ranking as a CSV download.
-  - Explore: filters, key facts, long-stay rate by group, length-of-stay histogram,
-    "still in the shelter" curve, seasonal heatmap and the trend by intake year.
+    them by long-stay risk (predict_batch), gives the top N promotion / foster slots
+    (shown as cards with their reasons), lists rows it could not score, and offers the
+    ranking as a CSV download.
+  - Explore: a weekly stream of intakes since 2013, filters, key facts, long-stay rate
+    by group, length-of-stay histogram, "still in the shelter" curve, seasonal heatmap
+    and the trend by intake year.
+
+The 3D field and the weekly stream load three.js / d3 from the jsDelivr CDN and need
+WebGL (3D field); without them their panels show a short message and everything else
+still works.
 
 The app reads app/app_metadata.json (historical statistics, built by
 src/build_app_metadata.py) and the committed model in models/ through src/predict.py
@@ -979,7 +986,7 @@ for k in list(st.session_state):
 
 show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
 
-# Header bar as in the sketch: title on the left, the three screens on the right.
+# Header bar: title on the left, the three screens on the right.
 PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ffffff">'
        '<ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/>'
        '<ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/>'

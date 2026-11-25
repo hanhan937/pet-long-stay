@@ -1,6 +1,5 @@
 # cs6983-pet-long-stay
 Predicting long shelter stays for cats and dogs at the Austin Animal Center (CS 6983 Practical AI group project).
-Zhenlong li marked.
 
 ## Goal
 
@@ -94,7 +93,8 @@ animal and weekly batch ranking, input fields, risk levels, error handling):
 uv run streamlit run app/app.py
 ```
 
-The layout follows the proposal Section 5 sketch:
+Three screens. Predict and Explore started from the proposal Section 5 sketch; the Weekly
+list and the animated views were added later.
 
 - **Predict**: the intake form (a "kennel card") on the left. On the right: a 3D field of
   every past animal (three.js, one dot per intake, one ridge per age group, placed by its
@@ -123,7 +123,9 @@ estimates.
 **Look.** Colours and fonts are set in `.streamlit/config.toml` (light theme only, because
 the animated views use the same colours); page styles are in `app/theme.css`. The animated
 views are HTML templates in `app/components/` (three.js and d3 load from the jsDelivr CDN,
-so the browser needs internet access). Their data is in `app/static/`, served by Streamlit's
+so they need internet access, and the 3D field needs WebGL, i.e. hardware acceleration
+turned on in the browser). Without these, the two panels show a short message saying
+why, and the rest of the app works as usual. Their data is in `app/static/`, served by Streamlit's
 static file serving and committed: `herd.bin` holds three bytes per past intake (score,
 outcome, species, age group, intake type, condition) with no IDs, names or dates. Each past
 animal's score is out-of-fold (3-fold cross-validation grouped by Animal ID), so it comes
@@ -164,7 +166,7 @@ no age group, so they appear only under "All" ages in Explore.
 ├── data/
 │   ├── raw/             downloaded CSVs (git-ignored)
 │   └── processed/       cleaned data produced by the script (git-ignored)
-├── docs/                proposal, notes, script output
+├── docs/                model notes, interface, script output
 ├── figures/             plots for the proposal and report
 ├── notebooks/           exploratory notebooks
 ├── models/              trained model + similar-animal statistics (from train_model.py)
