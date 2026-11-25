@@ -10,6 +10,7 @@
 import html
 import json
 import math
+import re
 from pathlib import Path
 
 import streamlit as st
@@ -18,6 +19,7 @@ import streamlit.components.v1 as components
 APP_DIR = Path(__file__).resolve().parent
 COMPONENTS = APP_DIR / "components"
 STATIC = APP_DIR / "static"
+ART = APP_DIR / "art"
 
 LEVEL_COLOR = {"Low": "#5f8a68", "Medium": "#d99023", "High": "#b8352f"}
 # A flag sends extra help (promotion, foster), so the levels are worded as help, not as a
@@ -59,6 +61,15 @@ def herd_ready():
 
 
 # ----------------------------------------------------------------------
+# Fixed drawings (app/art/*.svg).
+def _art(name):
+    """An SVG file from app/art/ without its comments, ready to put in the page."""
+    svg = (ART / name).read_text(encoding="utf-8")
+    return re.sub(r"<!--.*?-->", "", svg, flags=re.S).strip()
+
+
+LOGO_SVG = _art("logo.svg")
+
 # Risk dial: a thick arc on a square-root scale (the same scale as the animal field, so
 # low scores stay readable), the percentage in the middle, the level cut-offs as ticks.
 def _pt(cx, cy, r, v):

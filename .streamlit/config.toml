@@ -2,17 +2,17 @@
 #   uv run streamlit run app/app.py)
 #
 # Look: a light, warm "kennel card" style for shelter staff. Colours are taken from
-# Austin's own landscape: limestone paper, slate ink, bluebonnet blue, live-oak sage,
+# Austin's own landscape: warm cream paper, slate ink, bluebonnet blue, live-oak sage,
 # marigold and cardinal red for the risk levels. The animated pieces (app/components)
 # use the same colours, so the theme is fixed to light.
 
 [theme]
 base = "light"
 primaryColor = "#3a4da8"             # bluebonnet
-backgroundColor = "#f2f4ef"          # limestone paper
-secondaryBackgroundColor = "#eef1ea"
+backgroundColor = "#fbf6ee"          # warm cream paper
+secondaryBackgroundColor = "#f4eee4"
 textColor = "#1f2d35"                # slate ink
-borderColor = "#dfe4dc"
+borderColor = "#e9e1d4"
 linkColor = "#3a4da8"
 greenColor = "#5f8a68"
 orangeColor = "#d99023"

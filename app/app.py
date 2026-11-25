@@ -34,8 +34,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from app_visuals import (component, dial_html, herd_info, herd_ready, kennel_cards_html,
-                         river_data, show_html)
+from app_visuals import (LOGO_SVG, component, dial_html, herd_info, herd_ready,
+                         kennel_cards_html, river_data, show_html)
 
 # altair and pandas take ~3 s to import on a cold start, and nothing can be drawn while
 # a module-level import runs. They are only needed for charts, so they are imported inside
@@ -987,14 +987,9 @@ for k in list(st.session_state):
 show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
 
 # Header bar: title on the left, the three screens on the right.
-PAW = ('<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ffffff">'
-       '<ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/>'
-       '<ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/>'
-       '<path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4'
-       'c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></g></svg>')
 h1, h2 = st.columns([3, 2], vertical_alignment="center")
 with h1:
-    show_html(f'<div class="lsr-mast"><span class="badge">{PAW}</span><span>'
+    show_html(f'<div class="lsr-mast"><span class="badge">{LOGO_SVG}</span><span>'
               '<div class="name">Shelter Long-Stay Risk</div>'
               '<div class="place">Cats and dogs at the Austin Animal Center</div></span></div>')
 screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],

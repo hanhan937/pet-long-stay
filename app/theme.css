@@ -4,23 +4,27 @@
    Keyed containers (st.container(key=...)) get a "st-key-<key>" class; most panel rules
    target those. Widget rules use Streamlit's data-testid attributes. */
 :root {
-  --page: #f2f4ef;
+  --page: #fbf6ee;
   --card: #ffffff;
-  --wash: #f6f7f3;
+  --wash: #faf6ef;
   --ink: #1f2d35;
   --ink-soft: #5b6970;
   --ink-faint: #8a969b;
-  --rule: #e1e6df;
-  --rule-strong: #c9d1c7;
+  --rule: #e9e1d4;
+  --rule-strong: #d8cdbb;
   --bluebonnet: #3a4da8;
   --focus: rgba(58, 77, 168, .16);
   --sage: #5f8a68;
   --marigold: #d99023;
   --cardinal: #b8352f;
+  --peach: #f6b38e;
+  --peach-soft: #fdeee4;
+  --mint-soft: #eaf6ef;
+  --track: #f4eee4;
   --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --r-panel: 22px;
   --r-field: 12px;
-  --shadow-panel: 0 1px 2px rgba(31, 45, 53, .05), 0 16px 36px -22px rgba(31, 45, 53, .28);
+  --shadow-panel: 0 1px 2px rgba(80, 60, 30, .05), 0 16px 34px -24px rgba(80, 60, 30, .38);
 }
 
 html,
@@ -48,19 +52,16 @@ body,
 }
 
 .lsr-mast .badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--bluebonnet);
-  display: grid;
-  place-items: center;
-  box-shadow: 0 6px 14px -6px rgba(58, 77, 168, .7);
+  width: 52px;
+  height: 52px;
   flex: none;
+  display: block;
 }
 
 .lsr-mast .badge svg {
-  width: 24px;
-  height: 24px;
+  width: 52px;
+  height: 52px;
+  display: block;
 }
 
 .lsr-mast .name {
@@ -78,7 +79,7 @@ body,
 }
 
 [data-testid="stButtonGroup"] > div {
-  background: #e6eae3;
+  background: #f1e9dc;
   border-radius: 999px;
   padding: 4px;
   gap: 2px;
@@ -233,7 +234,7 @@ body,
 
 .stSelectbox [role="group"],
 [data-testid="stNumberInputContainer"] {
-  background: #fff !important;
+  background: #fffdf9 !important;
   border: 1px solid var(--rule) !important;
   border-radius: var(--r-field) !important;
   min-height: 44px;
