@@ -34,14 +34,15 @@ from pathlib import Path
 
 import streamlit as st
 
-from app_visuals import (LOGO_SVG, component, dial_html, herd_info, herd_ready,
-                         kennel_cards_html, river_data, show_html)
+from app_visuals import (LOGO_SVG, component, dial_html, empty_state_html, herd_info,
+                         herd_ready, kennel_cards_html, river_data, show_html)
 
-# altair and pandas take ~3 s to import on a cold start, and nothing can be drawn while
-# a module-level import runs. They are only needed for charts, so they are imported inside
-# the chart functions, and preloaded at the very END of the script (see the bottom of this
-# file): by then the page has already been sent to the browser, so the form appears first
-# and the import finishes while the user fills it in.
+# pandas, scikit-learn and altair take ~4 s to import on a cold start, and nothing can be
+# drawn while a module-level import runs. So they are imported inside the functions that
+# need them, and preloaded at the very END of the script (see the bottom of this file):
+# by then the page has been sent to the browser, so the form appears first. (Loading them
+# on a background thread instead was tried and made things worse: the imports hold the
+# GIL and starve the server thread that sends the page, so it arrived seconds later.)
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:    # `streamlit run app/app.py` puts only app/ on the path
@@ -373,12 +374,16 @@ def predict_page():
 
 
 def prediction_card(shown, result, days_limit):
-    bundle = get_model()
+    if shown is None or result is None:
+        # Nothing scored yet. This must not load the model: on a cold start that would
+        # hold up the rest of the first page by ~2 s (it is preloaded at the end instead).
+        show_html(empty_state_html(meta["version"]["source_rows"]))
+        return
+    bundle = get_model()                  # already loaded by score()
     flag, high = bundle["threshold_flag"], bundle["threshold_high"]
-    if shown is None or result is None or result["error"]:
+    if result["error"]:
         show_html(dial_html(None, None, flag, high, days_limit))
-        if result is not None and result["error"]:
-            st.error(f"Could not score this intake: {result['error']}")
+        st.error(f"Could not score this intake: {result['error']}")
         return
 
     p, level = result["long_stay_probability"], result["risk_level"]

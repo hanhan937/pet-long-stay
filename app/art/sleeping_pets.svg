@@ -1,0 +1,55 @@
+<!-- Predict screen before anything is scored: a dog and a cat asleep in one bed.
+     Classes dog / cat (breathing) and z (drifting z's) are animated in app/theme.css.
+     Drawn for this app (see app_visuals.py). -->
+<svg viewBox="0 0 260 160" aria-hidden="true">
+  <ellipse cx="130" cy="146" rx="112" ry="8" fill="#efe5d6"/>
+  <ellipse cx="130" cy="118" rx="110" ry="30" fill="#e7bf98"/>
+  <ellipse cx="130" cy="114" rx="97" ry="22" fill="#f8e8d6"/>
+  <ellipse cx="130" cy="117" rx="80" ry="15" fill="#f3dcc4"/>
+  <g class="dog">
+    <path d="M150 104 q26 0 22 -20" stroke="#d9b07c" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <ellipse cx="112" cy="99" rx="46" ry="23" fill="#d9b07c"/>
+    <ellipse cx="140" cy="97" rx="21" ry="19" fill="#d2a56f"/>
+    <ellipse cx="116" cy="86" rx="22" ry="8" fill="#e3bf8f" opacity=".6"/>
+  </g>
+  <ellipse cx="62" cy="116" rx="14" ry="6.5" fill="#f7efe3"/>
+  <ellipse cx="84" cy="118" rx="14" ry="6.5" fill="#f7efe3"/>
+  <path d="M56 116 v3 M62 116 v3 M80 118 v3 M86 118 v3" stroke="#d8c9b3" stroke-width="1.2" stroke-linecap="round"/>
+  <g>
+    <ellipse cx="47" cy="88" rx="7" ry="13" fill="#9a6a43" transform="rotate(38 47 88)"/>
+    <ellipse cx="66" cy="96" rx="25" ry="21" fill="#d9b07c"/>
+    <ellipse cx="85" cy="94" rx="9" ry="17" fill="#9a6a43" transform="rotate(-22 85 94)"/>
+    <ellipse cx="57" cy="106" rx="15" ry="10" fill="#f7efe3"/>
+    <ellipse cx="49" cy="102" rx="4.8" ry="3.4" fill="#2b2d38"/>
+    <ellipse cx="48" cy="101" rx="1.4" ry=".9" fill="#fff" opacity=".7"/>
+    <path d="M53 92 q4 3.2 8 0 M67 92 q4 3.2 8 0" stroke="#2b2d38" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M49 106 v2.5 q4 4 8 1" stroke="#2b2d38" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="74" cy="101" rx="5" ry="3" fill="#f4a3a3" opacity=".55"/>
+  </g>
+  <g class="cat">
+    <ellipse cx="184" cy="100" rx="35" ry="24" fill="#9aa3ad"/>
+    <path d="M172 79 q4 8 0 15 M185 77 q4 9 0 17 M198 80 q4 8 0 15" stroke="#7d8792" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  </g>
+  <path d="M216 102 q8 20 -16 23 q-24 3 -44 -5" stroke="#9aa3ad" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M170 123 q-8 -1 -14 -3" stroke="#7d8792" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <g>
+    <path d="M144 98 L146 80 L158 90 Z" fill="#9aa3ad"/>
+    <path d="M162 89 L174 79 L176 97 Z" fill="#9aa3ad"/>
+    <path d="M147.5 94 L148.5 84.5 L155 90 Z" fill="#f4b6b6"/>
+    <path d="M165 89 L171.5 83.5 L172.5 93 Z" fill="#f4b6b6"/>
+    <ellipse cx="160" cy="104" rx="20" ry="16.5" fill="#9aa3ad"/>
+    <path d="M152 92 q2 4 0 7 M160 90 v7 M168 92 q-2 4 0 7" stroke="#7d8792" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <ellipse cx="160" cy="111" rx="9" ry="6" fill="#eef0f2"/>
+    <path d="M149 103 q3 2.6 6 0 M165 103 q3 2.6 6 0" stroke="#2b2d38" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M158.2 107.6 h3.6 l-1.8 2.2 z" fill="#f08f8f"/>
+    <path d="M160 109.8 q-1.8 3 -4.2 1.8 M160 109.8 q1.8 3 4.2 1.8" stroke="#2b2d38" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M142 108 l-11 -2 M142 111 l-11 2 M178 108 l11 -2 M178 111 l11 2" stroke="#8a8378" stroke-width="1" stroke-linecap="round"/>
+    <ellipse cx="148" cy="109" rx="3.6" ry="2.2" fill="#f4a3a3" opacity=".55"/>
+    <ellipse cx="172" cy="109" rx="3.6" ry="2.2" fill="#f4a3a3" opacity=".55"/>
+  </g>
+  <path d="M22 121 A108 27 0 0 0 238 121" stroke="#dcab80" stroke-width="13" fill="none" stroke-linecap="round"/>
+  <path d="M40 128 A100 22 0 0 0 220 128" stroke="#e8c39f" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+  <text class="z z1" x="108" y="66" font-size="12">z</text>
+  <text class="z z2" x="117" y="52" font-size="16">z</text>
+  <text class="z z3" x="128" y="36" font-size="20">z</text>
+</svg>

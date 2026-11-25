@@ -85,6 +85,19 @@ PAW_PATH = ('<ellipse cx="7" cy="9" rx="2.4" ry="3.1"/><ellipse cx="12" cy="6.2"
             '<path d="M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 '
             '3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z"/>')
 
+
+# ----------------------------------------------------------------------
+def empty_state_html(n_past):
+    """The Predict result area before anything is scored: a dog and a cat asleep in
+    one bed, breathing slowly, with z's drifting up (app/art/sleeping_pets.svg)."""
+    return f"""
+<div class="lsr-empty">
+{_art("sleeping_pets.svg")}
+<div class="head">No one on the card yet</div>
+<p>Tell us about a new arrival on the kennel card, then press <b>Score this animal</b>.
+We'll compare them with {n_past:,} cats and dogs who came before.</p>
+</div>"""
+
 # Risk dial: a thick arc on a square-root scale (the same scale as the animal field, so
 # low scores stay readable), the percentage in the middle, the level cut-offs as ticks.
 # Styles: .lsr-dial in app/theme.css.
