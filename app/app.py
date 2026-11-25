@@ -35,7 +35,8 @@ from pathlib import Path
 import streamlit as st
 
 from app_visuals import (LOGO_SVG, component, dial_html, empty_state_html, herd_info,
-                         herd_ready, kennel_cards_html, river_data, show_html)
+                         herd_ready, kennel_avatar_html, kennel_cards_html, river_data,
+                         show_html)
 
 # pandas, scikit-learn and altair take ~4 s to import on a cold start, and nothing can be
 # drawn while a module-level import runs. So they are imported inside the functions that
@@ -256,6 +257,7 @@ def predict_page():
     left, right = st.columns([1, 2.15], gap="large")
 
     with left, st.container(key="kennel"):
+        avatar_slot = st.empty()          # filled below, once the inputs are known
         show_html('<div class="lsr-card-title">Kennel card</div>'
                   '<div class="lsr-card-sub">What staff know at intake</div>')
         animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
@@ -298,7 +300,13 @@ def predict_page():
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
+        st.session_state["score_clicks"] = st.session_state.get("score_clicks", 0) + 1
     shown = st.session_state.get("predicted_inputs")
+    # The drawing follows the form as it is filled in; on a click it blinks and wiggles.
+    with avatar_slot:
+        show_html(kennel_avatar_html(animal_type, days, color, meta["age"]["group_bins_days"],
+                                     animate=clicked,
+                                     nonce=st.session_state.get("score_clicks", 0)))
 
     with right:
         if shown is not None and shown != inputs:
@@ -454,6 +462,20 @@ def weekly_csv(rows):
     return pd.DataFrame(rows, columns=WEEKLY_COLUMNS).to_csv(index=False).encode("utf-8")
 
 
+def factor_value_text(f):
+    """An explain_one value as shown on a Weekly list card (the raw upload has no form
+    text to reuse, unlike the Predict screen)."""
+    year = meta["age"]["unit_days"]["year"]
+    if f["input"] == "intake month":
+        return MONTHS[int(f["value"]) - 1]
+    if f["input"] == "shelter crowding":
+        return f"{f['value']:,.0f} animals in the shelter"
+    if f["input"] == "age":
+        days = f["value"]
+        return f"{days / year:.1f} years" if days >= year else f"{days:.0f} days"
+    return str(f["value"])
+
+
 @st.cache_data(show_spinner=False, max_entries=20)
 def score_batch(data):
     """Read an uploaded CSV and rank it with predict_batch.
@@ -510,7 +532,7 @@ def score_batch(data):
         "Upload row": rows + 1,
     })
     for canon, label in [("Animal Type", "Type"), ("Age upon Intake", "Age"),
-                         ("Sex upon Intake", "Sex"), ("Breed", "Breed"),
+                         ("Sex upon Intake", "Sex"), ("Breed", "Breed"), ("Color", "Color"),
                          ("Intake Type", "Intake type"), ("Intake Condition", "Condition")]:
         c = column(canon) or (column("age_days") if canon == "Age upon Intake" else None)
         if c:
@@ -527,15 +549,9 @@ def score_batch(data):
         if k >= WALL_MAX or pd.notna(table["Error"].iloc[k]):
             continue
         try:
-            for f in explain_one(raw.iloc[rows[k]].dropna().to_dict(), get_model()):
-                value = MONTHS[int(f["value"]) - 1] if f["input"] == "intake month" else (
-                    f"{f['value']:,.0f} animals in the shelter"
-                    if f["input"] == "shelter crowding" else (
-                    f"{f['value'] / 365.25:.1f} years" if f["input"] == "age"
-                    and f["value"] >= 365.25 else (f"{f['value']:.0f} days"
-                                                   if f["input"] == "age" else f["value"])))
-                why[k].append(f"{f['input'].capitalize()}: {value} "
-                              f"(+{f['raises_probability_by'] * 100:.0f} pts)")
+            why[k] = [{"input": f["input"].capitalize(), "value": factor_value_text(f),
+                       "points": f["raises_probability_by"] * 100}
+                      for f in explain_one(raw.iloc[rows[k]].dropna().to_dict(), get_model())]
         except ValueError:
             pass
     table["Why"] = why
@@ -604,15 +620,18 @@ def weekly_page():
         view.insert(1, "Slot", view["Rank"] <= slots)
         top = view[view["Slot"]].head(WALL_MAX)
         if len(top):
+            from src.features import parse_age
             cards = [{"rank": int(r["Rank"]), "id": r["Animal ID"],
                       "species": str(r.get("Type", "") or ""),
                       "age": str(r.get("Age", "unknown age")),
+                      "age_days": parse_age(r.get("Age")),
                       "breed": str(r.get("Breed", "") or ""),
+                      "color": str(r.get("Color", "") or ""),
                       "intake": f"{r.get('Intake type', '')}, {r.get('Condition', '')}".strip(", "),
                       "risk": float(r["Risk %"]) / 100,
                       "level": next(k for k, v in LEVEL_TEXT.items() if v == r["Level"]),
                       "why": r["Why"]} for _, r in top.iterrows()]
-            show_html(kennel_cards_html(cards))
+            show_html(kennel_cards_html(cards, days_limit, meta["age"]["group_bins_days"]))
             if slots > WALL_MAX:
                 st.caption(f"Cards show the first {WALL_MAX}; the table lists all {slots}.")
         st.dataframe(

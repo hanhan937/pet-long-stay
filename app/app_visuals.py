@@ -4,7 +4,14 @@
   an iframe. herd.html (three.js) draws every past animal; river.html (d3) draws 12
   years of intakes. Their data files are in app/static/ (src/build_app_visuals.py).
 - dial_html(): the risk dial (SVG + CSS animation, no script).
-- kennel_cards_html(): the Weekly list's top animals as kennel cards.
+- kennel_cards_html(): the Weekly list's top animals as name-tag cards.
+- avatar_svg(): a small drawn cat or dog (adult or baby) in roughly the animal's colours,
+  for the kennel card and the Weekly list cards.
+- empty_state_html(): the Predict screen before anything is scored. LOGO_SVG: the header
+  logo. Both are fixed drawings in app/art/.
+All drawings are plain SVG made for this app (no image files from elsewhere). Their CSS,
+animations included, is in app/theme.css; the numbers that depend on the data (the
+long-stay limit in days, the age groups) are passed in by app.py from app_metadata.json.
 """
 
 import html
@@ -87,6 +94,166 @@ PAW_PATH = ('<ellipse cx="7" cy="9" rx="2.4" ry="3.1"/><ellipse cx="12" cy="6.2"
 
 
 # ----------------------------------------------------------------------
+# Drawn animals (avatar_svg). Shapes are in a 120 x 120 box; the colours are named here.
+PAINT = {
+    "ink": "#2b2d38",            # eyes, nose, mouth
+    "eye_ring": "#f6f1e8",       # light ring so eyes show on dark fur
+    "blush": "#f4a3a3", "nose": "#f08f8f", "inner_ear": "#f4b6b6",
+    "muzzle": "#f7efe3", "muzzle_on_white": "#fffaf2",
+    "whisker": "#8a8378", "whisker_on_dark": "#cfc8bd",
+    "patch_orange": "#e8a05a", "patch_black": "#3d3735", "patch_brown": "#9a6a43",
+    "collar": "#4b5cc4", "bell": "#f2c14e", "bell_edge": "#c99a2a",
+}
+AVATAR_BG = {"Cat": "#eaf0f6", "Dog": "#fdeee4"}
+# First colour word of the shelter's colour text -> fur colour. Anything unknown is tan.
+FUR = {"black": "#3d3735", "white": "#f6f1e8", "brown": "#9a6a43", "chocolate": "#7a5236",
+       "liver": "#7a5236", "sable": "#8a6a4a", "brindle": "#8a6a4a", "tan": "#d9b07c",
+       "fawn": "#d9b07c", "buff": "#e6c89a", "cream": "#efdcbc", "yellow": "#e6c27a",
+       "gold": "#e0b060", "apricot": "#e8b48a", "orange": "#e8a05a", "red": "#d98a4e",
+       "ruddy": "#c97b48", "gray": "#9aa3ad", "grey": "#9aa3ad", "blue": "#8f9bab",
+       "silver": "#c0c6cc", "lilac": "#bdb3c4", "seal": "#5a4636", "lynx": "#8f8a84",
+       "flame": "#e08a4a"}
+DEFAULT_FUR = FUR["tan"]
+HEARTS = [(60, 30, ""), (80, 36, " h2"), (40, 36, " h3"), (94, 48, " h4"), (26, 48, " h5")]
+
+
+def _darken(hex_color, k=0.72):
+    return "#" + "".join(f"{round(int(hex_color[i:i + 2], 16) * k):02x}" for i in (1, 3, 5))
+
+
+def _is_dark(hex_color):
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.299 * r + 0.587 * g + 0.114 * b < 90
+
+
+def _fur(color):
+    """Shelter colour text ('Brown Tabby/White', 'Calico', 'Seal Point') -> what to draw."""
+    parts = [p.strip().lower() for p in str(color or "").split("/")]
+    first = parts[0].split() if parts and parts[0] else []
+    words = set(" ".join(parts).split())
+    pattern = None
+    if "tabby" in words:
+        pattern = "tabby"
+    if words & {"calico", "tortie", "torbie", "tricolor"}:
+        pattern = "patches"
+    if "point" in words:
+        pattern = "point"
+    main = next((FUR[w] for w in first if w in FUR), None)
+    point = None
+    if pattern == "point":                       # light body, darker ears and mask
+        point, main = main or FUR["seal"], FUR["cream"]
+    elif "tortie" in words:
+        main = FUR["black"]
+    elif main is None:
+        main = FUR["white"] if pattern == "patches" else DEFAULT_FUR
+    patch = None
+    if len(parts) > 1 and parts[1]:
+        patch = next((FUR[w] for w in parts[1].split() if w in FUR), FUR["white"])
+    return main, patch, pattern, point
+
+
+def avatar_svg(animal_type, baby=False, color="", animate=False, nonce=0, hearts=False):
+    """A drawn cat or dog head. baby: kitten / puppy proportions. animate: blink, wiggle
+    and little hearts now (nonce changes the markup so they replay on every Score).
+    hearts: include the hearts anyway, for a drawing that plays them when clicked."""
+    P = PAINT
+    main, patch, pattern, point = _fur(color)
+    dark = _darken(main)
+    light = patch or (P["muzzle_on_white"] if main == FUR["white"] else P["muzzle"])
+    eye_r, eye_y, eye_dx = (6.2, 66, 15) if baby else (4.6, 62, 16)
+
+    def eye(cx):
+        ring = (f'<circle cx="{cx}" cy="{eye_y}" r="{eye_r + 1.8}" fill="{P["eye_ring"]}"/>'
+                if _is_dark(main) or (point and _is_dark(point)) else "")
+        return (f'<g class="lsr-eye">{ring}<circle cx="{cx}" cy="{eye_y}" r="{eye_r}" fill="{P["ink"]}"/>'
+                f'<circle cx="{cx + eye_r * .35:.1f}" cy="{eye_y - eye_r * .4:.1f}" r="{eye_r * .35:.1f}" '
+                'fill="#fff"/></g>')
+
+    eyes = eye(60 - eye_dx) + eye(60 + eye_dx)
+    cheeks = "".join(f'<ellipse cx="{x}" cy="{eye_y + 13}" rx="6" ry="3.5" fill="{P["blush"]}" '
+                     'opacity=".55"/>' for x in (33, 87))
+    s = []
+    if animal_type == "Cat":
+        ear, rx, ry = (16, 40, 36) if baby else (22, 38, 32)
+        ear_fill = point or main
+        s.append(f'<path d="M26 52 L30 {52 - ear - 10} L50 40 Z" fill="{ear_fill}"/>'
+                 f'<path d="M94 52 L90 {52 - ear - 10} L70 40 Z" fill="{ear_fill}"/>'
+                 f'<path d="M31 48 L33 {52 - ear - 2} L45 42 Z" fill="{P["inner_ear"]}"/>'
+                 f'<path d="M89 48 L87 {52 - ear - 2} L75 42 Z" fill="{P["inner_ear"]}"/>'
+                 f'<ellipse cx="60" cy="68" rx="{rx}" ry="{ry}" fill="{main}"/>')
+        if pattern == "tabby":
+            s.append(f'<path d="M48 40 q2 8 0 14 M60 37 v15 M72 40 q-2 8 0 14 M24 64 h10 M86 64 h10 '
+                     f'M25 72 h9 M86 72 h9" stroke="{dark}" stroke-width="3" fill="none" '
+                     'stroke-linecap="round"/>')
+        elif pattern == "patches":
+            s.append(f'<path d="M30 52 q10 -14 26 -12 q-4 14 -22 22 z" fill="{P["patch_orange"]}"/>'
+                     f'<path d="M70 42 q16 0 20 16 q-14 0 -20 -16z" fill="{P["patch_black"]}"/>')
+        if point:
+            s.append(f'<ellipse cx="60" cy="{eye_y + 12}" rx="17" ry="13" fill="{point}" opacity=".85"/>')
+        if patch:
+            s.append(f'<ellipse cx="60" cy="82" rx="18" ry="13" fill="{light}"/>')
+        whisker = P["whisker_on_dark"] if _is_dark(main) else P["whisker"]
+        s.append(eyes + cheeks +
+                 f'<path d="M57 {eye_y + 9} h6 l-3 3.5 z" fill="{P["nose"]}"/>'
+                 f'<path d="M60 {eye_y + 12.5} q-3 5 -7 3 M60 {eye_y + 12.5} q3 5 7 3" '
+                 f'stroke="{P["ink"]}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+                 f'<path d="M28 {eye_y + 8} l-16 -3 M28 {eye_y + 12} l-16 2 M92 {eye_y + 8} l16 -3 '
+                 f'M92 {eye_y + 12} l16 2" stroke="{whisker}" stroke-width="1.3" stroke-linecap="round"/>')
+    else:
+        rx, ry = (38, 35) if baby else (35, 34)
+        ear_y, ear_ry = (66, 20) if baby else (60, 24)
+        s.append(f'<ellipse cx="22" cy="{ear_y}" rx="11" ry="{ear_ry}" fill="{dark}" '
+                 f'transform="rotate(16 22 {ear_y})"/>'
+                 f'<ellipse cx="98" cy="{ear_y}" rx="11" ry="{ear_ry}" fill="{dark}" '
+                 f'transform="rotate(-16 98 {ear_y})"/>'
+                 f'<ellipse cx="60" cy="66" rx="{rx}" ry="{ry}" fill="{main}"/>')
+        if pattern == "patches":
+            s.append(f'<path d="M30 50 q6 -18 26 -18 q-2 16 -20 26 z" fill="{P["patch_black"]}"/>'
+                     f'<ellipse cx="80" cy="74" rx="8" ry="6" fill="{P["patch_brown"]}"/>')
+        if patch:
+            s.append(f'<path d="M60 40 q-8 14 -18 40 q18 18 36 0 q-10 -26 -18 -40z" fill="{light}"/>')
+        s.append(f'<ellipse cx="60" cy="{eye_y + 17}" rx="17" ry="12" fill="{light}"/>' + eyes + cheeks +
+                 f'<ellipse cx="60" cy="{eye_y + 11}" rx="6" ry="4.2" fill="{P["ink"]}"/>'
+                 f'<path d="M60 {eye_y + 15} v4 M60 {eye_y + 19} q-5 4 -9 1 M60 {eye_y + 19} q5 4 9 1" '
+                 f'stroke="{P["ink"]}" stroke-width="1.7" fill="none" stroke-linecap="round"/>'
+                 f'<path d="M56 {eye_y + 22} q4 8 8 0 z" fill="{P["nose"]}"/>')
+    s.append(f'<path d="M30 96 q30 12 60 0" stroke="{P["collar"]}" stroke-width="6" fill="none" '
+             f'stroke-linecap="round"/><circle cx="60" cy="104" r="4.5" fill="{P["bell"]}" '
+             f'stroke="{P["bell_edge"]}" stroke-width="1.2"/>')
+    cls = "lsr-avatar scored" if animate else "lsr-avatar"
+    heart_marks = "".join(f'<text class="lsr-heart{c}" x="{x}" y="{y}">&#9829;</text>'
+                          for x, y, c in HEARTS) if animate or hearts else ""
+    return (f'<svg class="{cls}" data-n="{nonce}" viewBox="0 0 120 120" aria-hidden="true">'
+            f'<g class="lsr-head">{"".join(s)}</g>{heart_marks}</svg>')
+
+
+def life_stage(animal_type, age_days, age_bins):
+    """'Kitten' / 'Puppy' in the data's two younger age groups (up to 1 year), 'Senior' in
+    the oldest one. age_bins: the group edges in days, meta["age"]["group_bins_days"]
+    (last edge None = no upper limit)."""
+    if age_days is None or age_days != age_days:          # unknown age
+        return None
+    if age_days <= age_bins[2]:
+        return "Kitten" if animal_type == "Cat" else "Puppy"
+    if age_days > age_bins[3]:
+        return f"Senior {animal_type.lower()}"
+    return f"Adult {animal_type.lower()}"
+
+
+def _is_baby(stage):
+    return stage in ("Kitten", "Puppy")
+
+
+def kennel_avatar_html(animal_type, age_days, color, age_bins, animate=False, nonce=0):
+    stage = life_stage(animal_type, age_days, age_bins)
+    tag = f'<span class="tag">{html.escape(stage)}</span>' if stage else ""
+    # Focusable so a click plays the hearts (pure CSS, see .lsr-pet in app/theme.css).
+    return (f'<div class="lsr-avatar-box lsr-pet" tabindex="0" title="Pet me" '
+            f'style="background:{AVATAR_BG.get(animal_type, AVATAR_BG["Dog"])}">'
+            f'{avatar_svg(animal_type, _is_baby(stage), color, animate, nonce, hearts=True)}{tag}</div>')
+
+
+# ----------------------------------------------------------------------
 def empty_state_html(n_past):
     """The Predict result area before anything is scored: a dog and a cat asleep in
     one bed, breathing slowly, with z's drifting up (app/art/sleeping_pets.svg)."""
@@ -98,6 +265,8 @@ def empty_state_html(n_past):
 We'll compare them with {n_past:,} cats and dogs who came before.</p>
 </div>"""
 
+
+# ----------------------------------------------------------------------
 # Risk dial: a thick arc on a square-root scale (the same scale as the animal field, so
 # low scores stay readable), the percentage in the middle, the level cut-offs as ticks.
 # Styles: .lsr-dial in app/theme.css.
@@ -165,63 +334,35 @@ def dial_html(p, level, flag, high, days_limit, note_html=""):
 
 
 # ----------------------------------------------------------------------
-def kennel_cards_html(cards):
-    """cards: dicts with rank, id, species, age, breed, intake, risk (0-1), level, why."""
+HOUSE_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>'
+
+
+def kennel_cards_html(cards, days_limit, age_bins):
+    """The Weekly list's slot animals as name tags: the animal's drawing hangs on top,
+    the rank is on a collar tag, and a badge says the animal has a promotion / foster slot.
+    cards: dicts with rank, id, species, age (text), age_days, breed, color, intake,
+    risk (0-1), level and why: [{"input", "value", "points"}, ...] (from explain_one)."""
     items = []
     for i, c in enumerate(cards):
-        rows = []
-        for w in c["why"]:                       # "Breed: Pit Bull Mix (+23 pts)"
-            text, _, pts = w.rpartition(" (+")
-            name, _, value = text.partition(": ")
-            rows.append(f'<li><span><b>{html.escape(name)}</b> {html.escape(value)}</span>'
-                        f'<em>+{html.escape(pts.replace(" pts)", ""))}</em></li>')
-        why = "".join(rows) or "<li><span>No single input stands out; the mix of traits adds up.</span></li>"
+        rows = "".join(f'<li><span><b>{html.escape(w["input"])}</b> {html.escape(w["value"])}</span>'
+                       f'<em>+{w["points"]:.0f}</em></li>' for w in c["why"])
+        why = rows or "<li><span>No single input stands out; the mix of traits adds up.</span></li>"
+        species = c["species"] if c["species"] in AVATAR_BG else "Dog"
+        stage = life_stage(species, c.get("age_days"), age_bins)
+        drawing = avatar_svg(species, _is_baby(stage), c.get("color", ""))
+        who = ", ".join(x for x in [c["species"], c["age"]] if x)
         items.append(f"""
 <article class="lsr-kc" style="--c:{LEVEL_COLOR[c['level']]};--d:{i * 70}ms">
-  <div class="top"><span class="rank">{c['rank']}</span>
-    <span class="lvl">{LEVEL_HEADLINE[c['level']]}</span></div>
+  <div class="hang" style="background:{AVATAR_BG[species]}">{drawing}</div>
+  <span class="slot">{HOUSE_ICON}Slot</span>
+  <span class="rank" title="Rank">{c['rank']}</span>
   <div class="id">{html.escape(str(c['id']))}</div>
-  <div class="who">{html.escape(c['species'])}, {html.escape(c['age'])}</div>
+  <div class="who">{html.escape(who)}</div>
   <div class="breed">{html.escape(c['breed'])}</div>
-  <div class="risk"><span>{c['risk'] * 100:.0f}%</span> chance of a stay over 30 days</div>
+  <div class="lvl">{LEVEL_HEADLINE[c['level']]}</div>
+  <div class="risk"><span>{c['risk'] * 100:.0f}%</span> chance of a stay over {days_limit} days</div>
   <div class="bar"><i style="width:{max(2, c['risk'] * 100):.0f}%"></i></div>
   <ul>{why}</ul>
   <div class="intake">{html.escape(c['intake'])}</div>
 </article>""")
-    return f"""
-<style>
-@keyframes lsr-deal {{ from {{ opacity: 0; transform: translateY(-26px) rotate(-4deg); }}
-  to {{ opacity: 1; transform: none; }} }}
-.lsr-wall {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 18px;
-  margin: 4px 0 8px; }}
-.lsr-kc {{ position: relative; background: #fff; border: 1px solid #dfe4dc; border-radius: 18px;
-  padding: 34px 16px 14px; box-shadow: 0 1px 2px rgba(31,45,53,.05), 0 16px 32px -20px rgba(31,45,53,.35);
-  border-top: 7px solid var(--c); animation: lsr-deal .55s cubic-bezier(.2,.8,.2,1) var(--d) both;
-  font-family: 'Plus Jakarta Sans', sans-serif; color: #22313a; }}
-.lsr-kc::before {{ content: ""; position: absolute; top: 9px; left: 50%; width: 14px; height: 14px;
-  margin-left: -7px; border-radius: 50%; background: #f2f4ef; box-shadow: inset 0 1px 2px rgba(31,45,53,.4); }}
-.lsr-kc .top {{ position: absolute; top: 12px; left: 14px; right: 14px; display: flex;
-  justify-content: space-between; align-items: baseline; }}
-.lsr-kc .rank {{ width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 13px;
-  font-weight: 800; display: grid; place-items: center; }}
-.lsr-kc .lvl {{ font-size: 12px; font-weight: 700; color: var(--c); }}
-.lsr-kc .id {{ font-size: 19px; font-weight: 800; letter-spacing: -0.02em; margin-top: 10px; }}
-.lsr-kc .who {{ font-size: 14px; }}
-.lsr-kc .breed {{ font-size: 14px; color: #5d6b72; min-height: 1.4em; }}
-.lsr-kc .risk {{ font-size: 13px; color: #5d6b72; margin-top: 10px; }}
-.lsr-kc .risk span {{ font-size: 30px; font-weight: 800; letter-spacing: -0.04em; color: #1f2d35; margin-right: 4px; }}
-.lsr-kc .bar {{ height: 6px; border-radius: 3px; background: #eef1ea; margin: 6px 0 10px; overflow: hidden; }}
-.lsr-kc .bar i {{ display: block; height: 100%; background: var(--c); border-radius: 3px; }}
-.lsr-kc ul {{ list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.4; }}
-.lsr-kc li {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 5px 0;
-  border-top: 1px solid #f0f2ee; }}
-.lsr-kc li:first-child {{ border-top: none; }}
-.lsr-kc li b {{ font-weight: 700; display: block; color: #1f2d35; }}
-.lsr-kc li span {{ color: #5b6970; }}
-.lsr-kc li em {{ font-style: normal; font-weight: 800; font-size: 12px; color: #b8352f; background: #fbeceb;
-  padding: 2px 7px; border-radius: 999px; white-space: nowrap; }}
-.lsr-kc .intake {{ font-size: 12.5px; color: #5d6b72; margin-top: 10px; border-top: 1px dashed #dfe4dc;
-  padding-top: 8px; }}
-@media (prefers-reduced-motion: reduce) {{ .lsr-kc {{ animation: none; }} }}
-</style>
-<div class="lsr-wall">{''.join(items)}</div>"""
+    return f'<div class="lsr-wall">{"".join(items)}</div>'

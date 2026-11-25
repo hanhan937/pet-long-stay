@@ -526,6 +526,238 @@ body,
   }
 }
 
+/* ---------- Drawn animals (app_visuals.avatar_svg) ---------- */
+.lsr-avatar-box {
+  width: 150px;
+  height: 150px;
+  margin: 0 auto 0.6rem;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.lsr-avatar-box svg {
+  width: 132px;
+  height: 132px;
+  overflow: visible;
+}
+
+.lsr-avatar-box .tag {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bluebonnet);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.lsr-avatar {
+  overflow: visible;
+}
+
+/* Blink, wiggle and hearts play after Score (.scored) and whenever the drawing is clicked.
+   Click without JavaScript: the box is focusable (tabindex), so a click focuses it, and
+   while the button is held it is :active. Each state uses a differently named copy of
+   the same keyframes, and a change of animation-name restarts the animation, so every
+   click (press -> :active, release -> back to :focus) plays it again. Only the names
+   change; durations and delays come from the longhands below. */
+.lsr-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-duration: .5s;
+  animation-delay: .2s;
+  animation-iteration-count: 2;
+  animation-timing-function: ease;
+}
+
+.lsr-head {
+  transform-box: view-box;
+  transform-origin: 60px 100px;
+  animation-duration: .9s;
+  animation-timing-function: ease;
+}
+
+.lsr-heart {
+  fill: #f08f8f;
+  font-size: 15px;
+  text-anchor: middle;
+  opacity: 0;
+  transform-box: fill-box;
+  animation-duration: 1.4s;
+  animation-timing-function: ease;
+  animation-fill-mode: forwards;
+  animation-delay: .1s;
+}
+
+.lsr-heart.h2 {
+  animation-delay: .25s;
+}
+
+.lsr-heart.h3 {
+  animation-delay: .4s;
+}
+
+.lsr-heart.h4 {
+  animation-delay: .55s;
+  font-size: 12px;
+}
+
+.lsr-heart.h5 {
+  animation-delay: .7s;
+  font-size: 12px;
+}
+
+.lsr-avatar.scored .lsr-eye,
+.lsr-pet:focus .lsr-eye {
+  animation-name: lsr-blink;
+}
+
+.lsr-avatar.scored .lsr-head,
+.lsr-pet:focus .lsr-head {
+  animation-name: lsr-wiggle;
+}
+
+.lsr-avatar.scored .lsr-heart,
+.lsr-pet:focus .lsr-heart {
+  animation-name: lsr-float;
+}
+
+.lsr-pet:active .lsr-eye {
+  animation-name: lsr-blink-b;
+}
+
+.lsr-pet:active .lsr-head {
+  animation-name: lsr-wiggle-b;
+}
+
+.lsr-pet:active .lsr-heart {
+  animation-name: lsr-float-b;
+}
+
+.lsr-pet {
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.lsr-pet:hover {
+  transform: scale(1.03);
+  box-shadow: 0 10px 22px -14px rgba(80, 60, 30, .5);
+}
+
+.lsr-pet:active {
+  transform: scale(.97);
+}
+
+.lsr-pet:focus-visible {
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+@keyframes lsr-blink {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  45%, 55% {
+    transform: scaleY(.1);
+  }
+}
+
+@keyframes lsr-blink-b {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  45%, 55% {
+    transform: scaleY(.1);
+  }
+}
+
+@keyframes lsr-wiggle {
+  0%, 100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes lsr-wiggle-b {
+  0%, 100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes lsr-float {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-38px) scale(1.15);
+  }
+}
+
+@keyframes lsr-float-b {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-38px) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsr-pet .lsr-eye,
+  .lsr-pet .lsr-head,
+  .lsr-avatar.scored .lsr-eye,
+  .lsr-avatar.scored .lsr-head {
+    animation: none !important;
+  }
+  .lsr-heart {
+    display: none;
+  }
+  .lsr-pet:hover,
+  .lsr-pet:active {
+    transform: none;
+  }
+}
+
 /* ---------- Predict before anything is scored ---------- */
 .lsr-empty {
   text-align: center;
@@ -617,6 +849,210 @@ body,
   .lsr-empty .z {
     animation: none;
     opacity: .8;
+  }
+}
+
+/* ---------- Weekly list: name-tag cards (app_visuals.kennel_cards_html) ---------- */
+@keyframes lsr-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lsr-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+  gap: 46px 18px;
+  margin: 46px 0 10px;
+}
+
+.lsr-kc {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  padding: 56px 16px 14px;
+  box-shadow: var(--shadow-panel);
+  color: #22313a;
+  font-family: var(--font);
+  animation: lsr-deal .55s cubic-bezier(.2,.8,.2,1) var(--d) both;
+}
+
+.lsr-kc .hang {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  width: 80px;
+  height: 80px;
+  margin-left: -40px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 14px -8px rgba(80, 60, 30, .5);
+}
+
+.lsr-kc .hang svg {
+  width: 100%;
+  height: 100%;
+}
+
+.lsr-kc .rank {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15);
+}
+
+.lsr-kc .rank::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 2px;
+  height: 9px;
+  margin-left: -1px;
+  background: #cdbfa8;
+}
+
+.lsr-kc .slot {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3d7a55;
+  background: var(--mint-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.lsr-kc .slot svg {
+  width: 12px;
+  height: 12px;
+  fill: #3d7a55;
+}
+
+.lsr-kc .id {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.lsr-kc .who,
+.lsr-kc .breed {
+  text-align: center;
+  font-size: 13.5px;
+  color: #6b6f7c;
+}
+
+.lsr-kc .breed {
+  min-height: 1.4em;
+}
+
+.lsr-kc .lvl {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--c);
+  margin-top: 2px;
+}
+
+.lsr-kc .risk {
+  font-size: 12.5px;
+  color: #6b6f7c;
+  margin-top: 10px;
+}
+
+.lsr-kc .risk span {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #1f2d35;
+  margin-right: 4px;
+}
+
+.lsr-kc .bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  margin: 6px 0 8px;
+  overflow: hidden;
+}
+
+.lsr-kc .bar i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  border-radius: 3px;
+}
+
+.lsr-kc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lsr-kc li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px dashed var(--rule);
+  margin: 0;
+}
+
+.lsr-kc li b {
+  font-weight: 700;
+  display: block;
+  color: #1f2d35;
+}
+
+.lsr-kc li span {
+  color: #6b6f7c;
+}
+
+.lsr-kc li em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 12px;
+  color: #b8352f;
+  background: #fbeceb;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.lsr-kc .intake {
+  font-size: 12.5px;
+  color: #6b6f7c;
+  margin-top: 8px;
+  border-top: 1px dashed var(--rule);
+  padding-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsr-kc {
+    animation: none;
   }
 }
 
