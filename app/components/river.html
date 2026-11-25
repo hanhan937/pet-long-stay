@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
-  :root { --ink: #22313a; --ink-soft: #5d6b72; --rule: #dfe4dc; }
+  :root { --ink: #2d2a45; --ink-soft: #6d6a85; --rule: #e8e4f2; }
   html, body { margin: 0; background: transparent; color: var(--ink);
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden; }
+    font-family: 'Nunito', system-ui, sans-serif; overflow: hidden; }
   #wrap { position: relative; width: 100%; height: __HEIGHT__px; }
   svg { display: block; overflow: visible; }
   .axis text { fill: var(--ink-soft); font-size: 12px; font-family: inherit; }
@@ -44,7 +44,7 @@ if (typeof d3 === "undefined") {
 }
 const P = __PAYLOAD__;      // {river, species}
 const R = P.river, rows = R.series[P.species];
-const COLORS = ["#c9d4cb", "#93a596", "#5b6fc4", "#2a3a8f"];   // short -> long stays
+const COLORS = ["#cdebdc", "#8fd3b6", "#8e9cf0", "#4f5fd0"];   // short -> long stays
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const start = new Date(R.start + "T00:00:00");
 const weekDate = i => new Date(start.getTime() + i * 7 * 864e5);
@@ -63,7 +63,7 @@ const data = smooth[0].map((_, i) => {
 
 document.getElementById("legend").innerHTML = R.bands.map((b, k) =>
   `<span><i style="background:${COLORS[k]}"></i>${b}</span>`).join("") +
-  `<span style="color:#5d6b72">Intakes per week, by how long the animal stayed</span>`;
+  `<span style="color:#6d6a85">Intakes per week, by how long the animal stayed</span>`;
 
 const wrap = document.getElementById("wrap"), H = __HEIGHT__;
 const tip = document.getElementById("tip");
