@@ -326,6 +326,206 @@ body,
   color: var(--ink-soft);
 }
 
+/* ---------- Risk dial (app_visuals.dial_html) ----------
+   The percentage counts up from 0: an integer custom property (--n, set inline on
+   .count) animated from 0 and shown through a CSS counter. */
+@property --n {
+  syntax: '<integer>';
+  initial-value: 0;
+  inherits: false;
+}
+
+@keyframes lsr-count {
+  from {
+    --n: 0;
+  }
+}
+
+@keyframes lsr-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes lsr-knob {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+.lsr-dial {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-family: var(--font);
+}
+
+.lsr-dial .gauge {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+
+.lsr-dial svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+}
+
+.lsr-dial .track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+
+.lsr-dial .fill {
+  fill: none;
+  stroke-width: 26;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: var(--off);
+  animation: lsr-fill 1.2s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.lsr-dial .knob {
+  transform: rotate(var(--to));
+  animation: lsr-knob 1.2s cubic-bezier(.2, .8, .2, 1) both;
+  filter: drop-shadow(0 3px 4px rgba(31, 45, 53, .25));
+}
+
+.lsr-dial .tick {
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: .35;
+}
+
+.lsr-dial .cut {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--ink-soft);
+}
+
+.lsr-dial .end {
+  font-size: 11.5px;
+  fill: var(--ink-faint);
+}
+
+.lsr-dial .center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  text-align: center;
+}
+
+.lsr-dial .num {
+  font-size: 54px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.lsr-dial .num .dash {
+  color: var(--rule-strong);
+}
+
+.lsr-dial .count {
+  counter-reset: n var(--n);
+  animation: lsr-count 1.2s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.lsr-dial .count::after {
+  content: counter(n) '%';
+}
+
+.lsr-dial .num-sub {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 4px;
+}
+
+.lsr-dial .text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.lsr-dial .chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.lsr-dial .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: var(--ink-faint);
+  background: var(--track);
+}
+
+.lsr-dial .chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .6;
+}
+
+.lsr-dial .chip.on {
+  color: #fff;
+  background: var(--c);
+  box-shadow: 0 6px 14px -8px var(--c);
+}
+
+.lsr-dial .chip.on i {
+  background: #fff;
+  opacity: 1;
+}
+
+.lsr-dial .head {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.lsr-dial .body {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: 48ch;
+}
+
+.lsr-dial .note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 52ch;
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsr-dial .fill,
+  .lsr-dial .knob,
+  .lsr-dial .count {
+    animation: none;
+  }
+}
+
 @media (max-width: 640px) {
   .lsr-hero h1 {
     font-size: 32px;

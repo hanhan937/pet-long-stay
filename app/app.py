@@ -376,7 +376,7 @@ def prediction_card(shown, result, days_limit):
     bundle = get_model()
     flag, high = bundle["threshold_flag"], bundle["threshold_high"]
     if shown is None or result is None or result["error"]:
-        show_html(dial_html(None, None, flag, high))
+        show_html(dial_html(None, None, flag, high, days_limit))
         if result is not None and result["error"]:
             st.error(f"Could not score this intake: {result['error']}")
         return
@@ -400,7 +400,7 @@ def prediction_card(shown, result, days_limit):
                  "low then, so the order between animals is more reliable than the exact "
                  "number.")
     note_html = "".join(f'<div class="note">{n}</div>' for n in notes)
-    show_html(dial_html(p, level, flag, high, note_html))
+    show_html(dial_html(p, level, flag, high, days_limit, note_html))
 
 
 FACTOR_VALUE = {

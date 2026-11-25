@@ -21,11 +21,19 @@ COMPONENTS = APP_DIR / "components"
 STATIC = APP_DIR / "static"
 ART = APP_DIR / "art"
 
-LEVEL_COLOR = {"Low": "#5f8a68", "Medium": "#d99023", "High": "#b8352f"}
+LEVELS = ["Low", "Medium", "High"]
+LEVEL_COLOR = {"Low": "#5f8a68", "Medium": "#d99023", "High": "#b8352f"}  # = config.toml
 # A flag sends extra help (promotion, foster), so the levels are worded as help, not as a
 # judgement of the animal (see docs/model_results.md, "Groups").
 LEVEL_HEADLINE = {"High": "Needs extra help now", "Medium": "Worth watching",
                   "Low": "Likely to move on"}
+LEVEL_BODY = {   # {days}: the long-stay limit
+    "High": "About half of past animals that scored this high stayed over {days} days. "
+            "A good candidate for a foster home or a promotion slot this week.",
+    "Medium": "Above the cut-off that best separates long stays from short ones. "
+              "Check in again if the animal is still here next week.",
+    "Low": "Most past animals that scored this low left within {days} days.",
+}
 
 
 def _template(name):   # small files; read each time so edits show up
@@ -70,16 +78,29 @@ def _art(name):
 
 LOGO_SVG = _art("logo.svg")
 
+# One paw print in a 24 x 24 box: the dial's knob (and, URL-encoded, the busy bar's trail
+# in app/theme.css).
+PAW_PATH = ('<ellipse cx="7" cy="9" rx="2.4" ry="3.1"/><ellipse cx="12" cy="6.2" rx="2.4" ry="3.2"/>'
+            '<ellipse cx="17" cy="9" rx="2.4" ry="3.1"/><ellipse cx="20" cy="14" rx="2" ry="2.6"/>'
+            '<path d="M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 '
+            '3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z"/>')
+
 # Risk dial: a thick arc on a square-root scale (the same scale as the animal field, so
 # low scores stay readable), the percentage in the middle, the level cut-offs as ticks.
+# Styles: .lsr-dial in app/theme.css.
+DIAL_CX, DIAL_CY, DIAL_R = 160, 168, 128      # SVG viewBox -10 0 340 200
+DIAL_EMPTY = "#c9d1c7"
+
+
 def _pt(cx, cy, r, v):
     a = math.pi * (1 - math.sqrt(max(0.0, min(1.0, v))))
     return cx + r * math.cos(a), cy - r * math.sin(a)
 
 
-def dial_html(p, level, flag, high, note_html=""):
-    """p: probability or None (empty dial). level: Low / Medium / High or None."""
-    cx, cy, r = 160, 168, 128
+def dial_html(p, level, flag, high, days_limit, note_html=""):
+    """p: probability or None (empty dial). level: Low / Medium / High or None.
+    days_limit: the long-stay limit in days, for the wording."""
+    cx, cy, r = DIAL_CX, DIAL_CY, DIAL_R
     track = f"M{cx - r},{cy} A{r},{r} 0 0 1 {cx + r},{cy}"
     ticks = ""
     # The two cut-offs sit close together, so their labels point away from each other.
@@ -91,76 +112,35 @@ def dial_html(p, level, flag, high, note_html=""):
                   f'{name} from {v * 100:.0f}%</text>')
     ends = (f'<text class="end" x="{cx - r}" y="{cy + 22}" text-anchor="middle">0%</text>'
             f'<text class="end" x="{cx + r}" y="{cy + 22}" text-anchor="middle">100%</text>')
-    color = LEVEL_COLOR.get(level, "#c9d1c7")
+    color = LEVEL_COLOR.get(level, DIAL_EMPTY)
     if p is None:
         fill = knob = ""
         number = '<span class="dash">—</span>'
         head, body = "Waiting for an animal", (
             "Fill in the kennel card and press <b>Score this animal</b>.")
-        anim_css = ""
     else:
         pos = math.sqrt(max(0.0, min(1.0, p))) * 100
         fill = (f'<path class="fill" d="{track}" pathLength="100" stroke="{color}" '
                 f'style="--off:{100 - pos:.2f}"/>')
-        knob = (f'<g class="knob" style="--to:{pos * 1.8:.1f}deg">'
-                f'<circle cx="{cx - r}" cy="{cy}" r="15" fill="#fff" stroke="{color}" stroke-width="5"/></g>')
-        shown = max(1, round(p * 100))
-        number = '<span class="count"></span>' if p >= 0.01 else "&lt;1%"
-        anim_css = (f".lsr-dial .count{{--n:{shown};animation:lsr-count 1.2s cubic-bezier(.2,.8,.2,1) both;"
-                    f"counter-reset:n var(--n)}}.lsr-dial .count::after{{content:counter(n) '%'}}")
+        knob = (f'<g class="knob" style="--to:{pos * 1.8:.1f}deg;transform-origin:{cx}px {cy}px">'
+                f'<circle cx="{cx - r}" cy="{cy}" r="17" fill="#fff" stroke="{color}" stroke-width="4"/>'
+                f'<g transform="translate({cx - r - 10.2} {cy - 11}) scale(0.85)" fill="{color}">'
+                f'{PAW_PATH}</g></g>')
+        # The number counts up from 0 (a CSS counter, see .lsr-dial .count in theme.css).
+        number = (f'<span class="count" style="--n:{max(1, round(p * 100))}"></span>'
+                  if p >= 0.01 else "&lt;1%")
         head = LEVEL_HEADLINE[level]
-        body = {
-            "High": "About half of past animals that scored this high stayed over 30 days. "
-                    "A good candidate for a foster home or a promotion slot this week.",
-            "Medium": "Above the cut-off that best separates long stays from short ones. "
-                      "Check in again if the animal is still here next week.",
-            "Low": "Most past animals that scored this low left within 30 days.",
-        }[level]
+        body = LEVEL_BODY[level].format(days=days_limit)
     chips = "".join(
         f'<span class="chip{" on" if n == level else ""}" style="--c:{LEVEL_COLOR[n]}">'
-        f'<i></i>{n}</span>' for n in ["Low", "Medium", "High"])
+        f'<i></i>{n}</span>' for n in LEVELS)
     # The number is HTML (a counter in ::after), so it sits over the SVG, not inside it.
     return f"""
-<style>
-@property --n {{ syntax: '<integer>'; initial-value: 0; inherits: false; }}
-@keyframes lsr-count {{ from {{ --n: 0; }} }}
-@keyframes lsr-fill {{ from {{ stroke-dashoffset: 100; }} }}
-@keyframes lsr-knob {{ from {{ transform: rotate(0deg); }} }}
-{anim_css}
-.lsr-dial {{ display: flex; gap: 32px; align-items: center; flex-wrap: wrap; font-family: 'Plus Jakarta Sans', sans-serif; }}
-.lsr-dial .gauge {{ position: relative; width: 320px; max-width: 100%; flex: 0 0 auto; }}
-.lsr-dial svg {{ width: 100%; height: auto; overflow: visible; display: block; }}
-.lsr-dial .track {{ fill: none; stroke: #eef1ea; stroke-width: 26; stroke-linecap: round; }}
-.lsr-dial .fill {{ fill: none; stroke-width: 26; stroke-linecap: round; stroke-dasharray: 100;
-  stroke-dashoffset: var(--off); animation: lsr-fill 1.2s cubic-bezier(.2,.8,.2,1) both; }}
-.lsr-dial .knob {{ transform-origin: {cx}px {cy}px; transform: rotate(var(--to));
-  animation: lsr-knob 1.2s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 3px 4px rgba(31,45,53,.25)); }}
-.lsr-dial .tick {{ stroke: #1f2d35; stroke-width: 2; opacity: .35; }}
-.lsr-dial .cut {{ font-size: 11.5px; font-weight: 600; fill: #5b6970; }}
-.lsr-dial .end {{ font-size: 11.5px; fill: #8a969b; }}
-.lsr-dial .center {{ position: absolute; left: 0; right: 0; top: 52%; text-align: center; }}
-.lsr-dial .num {{ font-size: 54px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: #1f2d35;
-  font-variant-numeric: tabular-nums; }}
-.lsr-dial .num .dash {{ color: #c9d1c7; }}
-.lsr-dial .num-sub {{ font-size: 12.5px; color: #5b6970; margin-top: 4px; }}
-.lsr-dial .text {{ flex: 1 1 260px; min-width: 0; }}
-.lsr-dial .chips {{ display: flex; gap: 6px; margin-bottom: 12px; }}
-.lsr-dial .chip {{ display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700;
-  padding: 4px 11px; border-radius: 999px; color: #8a969b; background: #f2f4ef; }}
-.lsr-dial .chip i {{ width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .6; }}
-.lsr-dial .chip.on {{ color: #fff; background: var(--c); box-shadow: 0 6px 14px -8px var(--c); }}
-.lsr-dial .chip.on i {{ background: #fff; opacity: 1; }}
-.lsr-dial .head {{ font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 6px; color: #1f2d35; }}
-.lsr-dial .body {{ font-size: 15px; line-height: 1.55; color: #1f2d35; max-width: 48ch; }}
-.lsr-dial .note {{ font-size: 13px; line-height: 1.5; color: #5b6970; max-width: 52ch; margin-top: 10px;
-  padding-left: 12px; border-left: 2px solid #e1e6df; }}
-@media (prefers-reduced-motion: reduce) {{ .lsr-dial .fill, .lsr-dial .knob, .lsr-dial .count {{ animation: none; }} }}
-</style>
 <div class="lsr-dial" role="img" aria-label="Long-stay risk dial">
   <div class="gauge">
     <svg viewBox="-10 0 340 200"><path class="track" d="{track}"/>{fill}{ticks}{ends}{knob}</svg>
     <div class="center"><div class="num">{number}</div>
-      <div class="num-sub">chance of a stay over 30 days</div></div>
+      <div class="num-sub">chance of a stay over {days_limit} days</div></div>
   </div>
   <div class="text">
     <div class="chips">{chips}</div>
