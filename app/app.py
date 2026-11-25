@@ -1017,7 +1017,9 @@ st.caption(
 )
 
 # Preload the chart libraries and the model after the page has been drawn (first run
-# only; afterwards they are cached and this is a no-op), so the first Predict is fast.
+# only; afterwards they are cached and this is a no-op), so the first Score and the first
+# Explore visit are fast. A click during these few seconds waits for them; the paw-print
+# bar at the top (app/theme.css) shows that the app is busy.
 if "altair" not in sys.modules:
     import altair  # noqa: F401
     import pandas  # noqa: F401
