@@ -256,7 +256,9 @@ def _is_baby(stage):
 # for browsers without WebGL or without access to the three.js CDN.
 BUDDY_LINES = {
     "idle": "Fill in my card and press the button to see how my odds look.",
-    "happy": "Most animals like me find a home within a month.",
+    # "leave", not "find a home": of the stays up to 30 days, 41.6% ended in adoption,
+    # 33.5% in a transfer and 19.5% in a return to the owner.
+    "happy": "Most animals like me leave the shelter within a month.",
     "calm": "I might need a little extra attention.",
     "sad": "I could use a foster home or a spotlight this week.",
 }

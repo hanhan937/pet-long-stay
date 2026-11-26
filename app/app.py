@@ -266,9 +266,12 @@ def predict_page():
         buddy_slot = st.empty()           # filled below, once the inputs are known
         show_html('<div class="lsr-card-title">Kennel card</div>'
                   '<div class="lsr-card-sub">What staff know at intake</div>')
-        st.session_state.setdefault("in_name", "Biscuit")
+        # Empty by default: a pre-filled name would end up on every result ("Biscuit
+        # needs extra help now") when nobody types one. Without a name the texts say
+        # "this dog" / "this cat".
+        st.session_state.setdefault("in_name", "")
         name = st.text_input("Name (optional, not used by the model)", key="in_name",
-                             max_chars=24).strip()
+                             max_chars=24, placeholder="e.g. Biscuit").strip()
         animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
         c1, c2 = st.columns([1, 1])
         st.session_state.setdefault("in_unit", "years")
