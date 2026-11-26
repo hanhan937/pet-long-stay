@@ -482,14 +482,16 @@ body,
   opacity: .6;
 }
 
+/* Text on the level colours is dark ink, not white: on mint / honey / coral white text
+   is only 2.1-3.2:1, ink is 4.4-6.7:1. */
 .lsr-dial .chip.on {
-  color: #fff;
+  color: var(--ink);
   background: var(--c);
   box-shadow: 0 6px 14px -8px var(--c);
 }
 
 .lsr-dial .chip.on i {
-  background: #fff;
+  background: var(--ink);
   opacity: 1;
 }
 
@@ -847,7 +849,7 @@ body,
   height: 32px;
   border-radius: 50%;
   background: var(--c);
-  color: #fff;
+  color: var(--ink);
   font-weight: 800;
   font-size: 14px;
   display: grid;
@@ -905,12 +907,24 @@ body,
   min-height: 1.4em;
 }
 
+/* Level line: ink text with a dot in the level colour (honey text on white is 2:1). */
 .lsr-kc .lvl {
   text-align: center;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--c);
+  color: var(--ink);
   margin-top: 2px;
+}
+
+.lsr-kc .lvl::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 1px;
 }
 
 .lsr-kc .risk {
