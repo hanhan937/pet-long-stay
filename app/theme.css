@@ -1171,9 +1171,11 @@ h1, h2, h3 {
   font-family: var(--font);
 }
 
+/* Shown only when a run takes a while (cold start, first chart): the .8 s delay keeps it
+   hidden for quick runs like a score or an age change, which end before it appears. */
 .stApp:has([data-testid="stStatusWidgetRunningIcon"]) .lsr-loader {
   display: block;
-  animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .25s both;
+  animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .8s both;
 }
 
 /* While Streamlit swaps in a reloaded 3D frame, the new page is blank for a moment;
