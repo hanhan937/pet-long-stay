@@ -171,6 +171,19 @@ body,
   margin: 0 0 0.4rem;
 }
 
+/* The 3D field's "where this animal lands" line: always exactly one line, so the field
+   stays in place when a score comes in (full text in the tooltip). */
+.lsr-field-focus {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  margin: 0 0 0.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Panels from the original layout (Explore, Weekly list) */
 [class*="st-key-panel_"] {
   background: var(--card);
