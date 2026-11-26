@@ -1,31 +1,31 @@
 # Streamlit settings for the app (read when running from the repo root:
 #   uv run streamlit run app/app.py)
 #
-# Look: a light, warm "kennel card" style for shelter staff. Colours are taken from
-# Austin's own landscape: warm cream paper, slate ink, bluebonnet blue, live-oak sage,
-# marigold and cardinal red for the risk levels. The animated pieces (app/components)
-# use the same colours, so the theme is fixed to light.
+# Look: a light, warm and friendly "kennel card" style for shelter staff: warm cream
+# paper, plum ink, periwinkle as the main colour, mint / honey / coral for the three risk
+# levels, rounded type. The animated pieces (app/components) use the same colours, so
+# the theme is fixed to light.
 
 [theme]
 base = "light"
-primaryColor = "#3a4da8"             # bluebonnet
+primaryColor = "#5b6ee1"             # periwinkle
 backgroundColor = "#fbf6ee"          # warm cream paper
 secondaryBackgroundColor = "#f4eee4"
-textColor = "#1f2d35"                # slate ink
+textColor = "#2d2a45"                # plum ink
 borderColor = "#e9e1d4"
-linkColor = "#3a4da8"
-greenColor = "#5f8a68"
-orangeColor = "#d99023"
-redColor = "#b8352f"
-blueColor = "#3a4da8"
-# One family throughout: a friendly, modern sans with clear figures; hierarchy comes from weight.
-font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
-headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
-headingFontWeights = 800
-baseRadius = "0.6rem"
+linkColor = "#5b6ee1"
+greenColor = "#3fae7f"
+orangeColor = "#f2a541"
+redColor = "#ef6461"
+blueColor = "#5b6ee1"
+# Rounded type: Fredoka for headings, Nunito for text.
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+headingFont = "Fredoka:https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"
+headingFontWeights = 600
+baseRadius = "0.9rem"
 buttonRadius = "full"
 showWidgetBorder = true
-chartCategoricalColors = ["#3a4da8", "#5d6b72", "#93a596", "#d99023", "#b8352f"]
+chartCategoricalColors = ["#5b6ee1", "#9c99b2", "#8fd3b6", "#f2a541", "#ef6461"]
 
 [browser]
 gatherUsageStats = false

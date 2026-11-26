@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
-  :root { --ink: #22313a; --ink-soft: #5d6b72; --rule: #dfe4dc; --cardinal: #b8352f; }
+  :root { --ink: #2d2a45; --ink-soft: #6d6a85; --rule: #e8e4f2; --coral: #ef6461; }
   html, body { margin: 0; background: transparent; color: var(--ink);
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden;
+    font-family: 'Nunito', system-ui, sans-serif; overflow: hidden;
     user-select: none; -webkit-user-select: none; }
   #wrap { position: relative; width: 100%; height: __HEIGHT__px; cursor: grab; }
   #wrap.drag { cursor: grabbing; }
@@ -25,24 +25,34 @@
   .lane span { display: block; color: var(--ink-soft); font-size: 11.5px; }
   #axis-title { position: absolute; right: 0; top: 20px; font-size: 12px; color: var(--ink-soft);
     pointer-events: none; }
-  #tag { position: absolute; transform: translate(-50%, -100%); background: var(--cardinal); color: #fff;
+  #tag { position: absolute; transform: translate(-50%, -100%); background: var(--coral); color: #fff;
     padding: 5px 10px 6px; border-radius: 6px; font-size: 14px; font-weight: 700; white-space: nowrap;
     pointer-events: none; opacity: 0; transition: opacity .5s ease; }
   #tag::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px;
-    background: var(--cardinal); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+    background: var(--coral); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
   #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--rule);
     border-radius: 8px; padding: 8px 11px; font-size: 13px; line-height: 1.4; opacity: 0;
     box-shadow: 0 6px 18px rgba(34,49,58,.12); transition: opacity .12s; white-space: nowrap; }
   #tip b { font-size: 15px; }
   #hint { position: absolute; right: 0; top: 2px; font-size: 12px; color: var(--ink-soft);
     pointer-events: none; transition: opacity .6s; }
-  #status { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px;
-    color: var(--ink-soft); text-align: center; padding: 0 16px; }
+  /* loading: paw prints fill in left to right with the real download progress */
+  #status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 10px; font-size: 14px; font-weight: 700; color: var(--ink-soft);
+    transition: opacity .4s; text-align: center; padding: 0 16px; }
+  #status.done { opacity: 0; pointer-events: none; }
+  #paws { display: flex; gap: 6px; }
+  #paws svg { width: 24px; height: 24px; fill: #e4dff2; transform: rotate(90deg); transition: fill .2s, transform .3s; }
+  #paws svg.on { fill: #5b6ee1; transform: rotate(90deg) scale(1.15); }
+  #paws.wait svg { animation: pawwait 1.4s ease-in-out infinite; }
+  @keyframes pawwait { 0%, 100% { fill: #e4dff2; } 30% { fill: #8e9cf0; } }
+  #pct { font-variant-numeric: tabular-nums; color: var(--ink); }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="status">Gathering every past animal…</div>
+  <div id="status"><div id="paws" class="wait"><svg style="animation-delay:0.00s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.12s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.24s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.36s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.48s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.60s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.72s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg><svg style="animation-delay:0.84s" viewBox="0 0 32 32"><ellipse cx="9" cy="11" rx="3.2" ry="4.2"/><ellipse cx="16" cy="7.5" rx="3.2" ry="4.4"/><ellipse cx="23" cy="11" rx="3.2" ry="4.2"/><ellipse cx="27" cy="18" rx="2.6" ry="3.4"/><path d="M16 15c-5 0-9.5 6.5-9.5 10 0 3 2.6 4 4.8 3.4 1.8-.5 3-1.4 4.7-1.4s2.9.9 4.7 1.4c2.2.6 4.8-.4 4.8-3.4 0-3.5-4.5-10-9.5-10z"/></svg></div>
+    <div><span id="msg">Gathering every past animal…</span> <span id="pct"></span></div></div>
   <canvas id="c"></canvas>
   <div class="key" id="k-up"></div>
     <div id="hint">Drag to turn</div>
@@ -84,13 +94,34 @@ try {
 }
 
 let buf;
+const pct = document.getElementById("pct"), msg = document.getElementById("msg");
+const pawEls = [...document.querySelectorAll("#paws svg")];
+function progress(f) {
+  document.getElementById("paws").classList.remove("wait");
+  pawEls.forEach((p, i) => p.classList.toggle("on", f >= (i + 1) / pawEls.length - 1e-6));
+  pct.textContent = Math.round(f * 100) + "%";
+}
 try {
   const r = await fetch(new URL(P.data_url, document.baseURI));
   if (!r.ok) throw new Error("HTTP " + r.status);
-  buf = new Uint8Array(await r.arrayBuffer());
+  const total = +r.headers.get("content-length") || 0;
+  if (r.body && total) {          // stream it so the paw prints show real progress
+    buf = new Uint8Array(total); let got = 0;
+    const reader = r.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf.set(value, got); got += value.length; progress(got / total);
+    }
+    if (got !== total) buf = buf.slice(0, got);
+  } else buf = new Uint8Array(await r.arrayBuffer());
+  progress(1);
+  msg.textContent = "Lining them up…"; pct.textContent = "";
+  await new Promise(res => requestAnimationFrame(() => setTimeout(res, 0)));   // let the text paint
 } catch (e) {
   fail("the animal data could not be loaded (" + e.message + ").");
 }
+statusEl.classList.add("done");
 const N = buf.length / 3;
 
 // ---- World layout ---------------------------------------------------------------
@@ -159,7 +190,6 @@ try {
 } catch (e) {
   fail("the browser could not start WebGL.");
 }
-statusEl.remove();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 600);
@@ -182,14 +212,14 @@ const mat = new THREE.ShaderMaterial({
   transparent: true,
   uniforms: {
     uTime: { value: 0 }, uFocus: { value: 0 }, uScale: { value: 1 },
-    uShort: { value: new THREE.Color("#aebdb2") }, uLong: { value: new THREE.Color("#3346a6") },
-    uShortHi: { value: new THREE.Color("#3f5c49") }, uLongHi: { value: new THREE.Color("#1c2a80") },
+    uShort: { value: new THREE.Color("#a9dcc4") }, uLong: { value: new THREE.Color("#5b6ee1") },
+    uShortHi: { value: new THREE.Color("#3fae7f") }, uLongHi: { value: new THREE.Color("#3644b0") },
     uPaper: { value: new THREE.Color("#ffffff") },
   },
   vertexShader: `
     attribute vec3 aFrom; attribute float aDelay, aKind, aMatch;
     uniform float uTime, uFocus, uScale;
-    varying float vKind, vMatch, vFade, vIn;
+    varying float vKind, vMatch, vFade, vIn, vSize;
     void main() {
       float t = clamp((uTime - aDelay) / 1.4, 0.0, 1.0);
       float e = 1.0 - pow(1.0 - t, 3.0);
@@ -200,15 +230,28 @@ const mat = new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       gl_Position = projectionMatrix * mv;
       float size = mix(1.0, mix(0.8, 1.6, aMatch), uFocus);
-      gl_PointSize = uScale * size * 260.0 / -mv.z;
+      gl_PointSize = uScale * size * 300.0 / -mv.z;
+      vSize = gl_PointSize;
       vKind = aKind; vMatch = aMatch; vIn = smoothstep(0.0, 0.2, t);
       vFade = clamp((-mv.z - 120.0) / 70.0, 0.0, 1.0);      // farther dots fade into the paper
     }`,
   fragmentShader: `
     uniform vec3 uShort, uLong, uShortHi, uLongHi, uPaper; uniform float uFocus;
-    varying float vKind, vMatch, vFade, vIn;
+    varying float vKind, vMatch, vFade, vIn, vSize;
+    // a paw print: one pad and four toes (a plain dot when too small to read)
+    float paw(vec2 p) {
+      vec2 q = (p - vec2(0.0, 0.13)) / vec2(0.25, 0.2);
+      float d = length(q) - 1.0;
+      d = min(d, (length(p - vec2(-0.27, -0.07)) - 0.095) / 0.095);
+      d = min(d, (length(p - vec2(-0.1, -0.25)) - 0.1) / 0.1);
+      d = min(d, (length(p - vec2(0.1, -0.25)) - 0.1) / 0.1);
+      d = min(d, (length(p - vec2(0.27, -0.07)) - 0.095) / 0.095);
+      return d;
+    }
     void main() {
-      vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard;
+      vec2 d = gl_PointCoord - 0.5; float r = dot(d, d);
+      if (vSize > 7.0) { if (paw(d) > 0.0) discard; r = 0.0; }
+      else if (r > 0.25) discard;
       vec3 col = mix(uShort, uLong, vKind);
       col = mix(col, mix(uShortHi, uLongHi, vKind), vMatch * uFocus);
       float dim = mix(1.0, mix(0.38, 1.0, vMatch), uFocus);
@@ -219,16 +262,16 @@ const mat = new THREE.ShaderMaterial({
 scene.add(new THREE.Points(geo, mat));
 
 // Floor: a thin line at the front edge with score ticks, and faint grid lines.
-const floorMat = new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.55 });
+const floorMat = new THREE.LineBasicMaterial({ color: 0x2d2a45, transparent: true, opacity: 0.55 });
 const floorGeo = new THREE.BufferGeometry().setFromPoints([
   new THREE.Vector3(-XW / 2, 0, ZD / 2 + 1), new THREE.Vector3(XW / 2, 0, ZD / 2 + 1)]);
 // faint floor line along each lane
 for (let l = 0; l < LANES; l++) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
   new THREE.Vector3(-XW / 2, 0, laneZ(l)), new THREE.Vector3(XW / 2, 0, laneZ(l))]),
-  new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.1 })));
+  new THREE.LineBasicMaterial({ color: 0x2d2a45, transparent: true, opacity: 0.1 })));
 scene.add(new THREE.Line(floorGeo, floorMat));
 const TICKS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1];
-const gridMat = new THREE.LineBasicMaterial({ color: 0x22313a, transparent: true, opacity: 0.12 });
+const gridMat = new THREE.LineBasicMaterial({ color: 0x2d2a45, transparent: true, opacity: 0.12 });
 for (const s of TICKS) {
   const x = xOf(s);
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
@@ -249,11 +292,11 @@ const A = P.animal;
 let beam = null;
 if (A) {
   const g = new THREE.CylinderGeometry(0.32, 0.32, 1, 12);
-  beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb8352f, transparent: true, opacity: 0.95 }));
+  beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xef6461, transparent: true, opacity: 0.95 }));
   beam.position.set(xOf(A.score), 0, laneZ(A.lane ?? 0)); beam.scale.y = 0.001;
   scene.add(beam);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 40),
-    new THREE.MeshBasicMaterial({ color: 0xb8352f, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+    new THREE.MeshBasicMaterial({ color: 0xef6461, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(xOf(A.score), 0.02, laneZ(A.lane ?? 0));
   scene.add(ring); beam.userData.ring = ring;
 }
@@ -262,8 +305,8 @@ const BEAM_H = RIDGE_H + 7;
 // Keys
 const totalDown = binDown.reduce((a, b) => a + b, 0), totalUp = N - totalDown;
 document.getElementById("k-up").innerHTML =
-  `<span><i style="background:#3a4da8"></i>Stayed over 30 days (${totalDown.toLocaleString()})</span>` +
-  `<span><i style="background:#aebdb2"></i>Left within 30 days (${totalUp.toLocaleString()})</span>`;
+  `<span><i style="background:#5b6ee1"></i>Stayed over 30 days (${totalDown.toLocaleString()})</span>` +
+  `<span><i style="background:#a9dcc4"></i>Left within 30 days (${totalUp.toLocaleString()})</span>`;
 
 // ---- Interaction ---------------------------------------------------------------------
 let dragging = false, lastX = 0, lastY = 0, userMoved = false;
@@ -317,7 +360,8 @@ function project(x, y, z) {
 function overlay() {
   laneEls.forEach((el, l) => {
     const [x, y] = project(-XW / 2 - 6, 0, laneZ(l));
-    el.style.left = x + "px"; el.style.top = y + "px";
+    // labels are right-aligned to x; keep them inside the frame on narrow screens
+    el.style.left = Math.max(x, el.offsetWidth + 2) + "px"; el.style.top = y + "px";
   });
   TICKS.forEach((s, k) => {
     const [x, y] = project(xOf(s), 0, ZD / 2 + 1);
@@ -331,8 +375,12 @@ function overlay() {
   }
 }
 const clock = new THREE.Clock();
-const INTRO = reduce ? 0 : (A ? 2.4 : 4.4);
-let tStart = A && !reduce ? 1.8 : 0;          // a re-score skips most of the walk-in
+// The walk-in plays once per visit. Streamlit rebuilds this frame after every click, so
+// later loads start with every animal in place and only grow the beam (about half a second).
+let seen = false;
+try { seen = sessionStorage.getItem("lsr-herd-seen") === "1"; sessionStorage.setItem("lsr-herd-seen", "1"); } catch (e) {}
+let tStart = reduce ? 0 : (seen ? 4.2 : (A ? 1.8 : 0));     // a first-time score also skips most of it
+const INTRO = reduce ? 0 : (seen ? (A ? tStart + 0.15 : tStart) : (A ? 2.4 : 4.4));
 let running = false;
 function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
 let idleUntil = 0;

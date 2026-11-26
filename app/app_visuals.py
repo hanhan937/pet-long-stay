@@ -6,7 +6,10 @@
 - dial_html(): the risk dial (SVG + CSS animation, no script).
 - kennel_cards_html(): the Weekly list's top animals as name-tag cards.
 - avatar_svg(): a small drawn cat or dog (adult or baby) in roughly the animal's colours,
-  for the kennel card and the Weekly list cards.
+  for the Weekly list cards (and the kennel card when 3D is not available).
+- buddy.html (three.js): the cartoon cat or dog on the kennel card. buddy_payload() turns
+  the form into its look (species, coat, age) and mood (risk level).
+- playroom.html (three.js): decoration only, pet toys floating next to each page title.
 - empty_state_html(): the Predict screen before anything is scored. LOGO_SVG: the header
   logo. Both are fixed drawings in app/art/.
 All drawings are plain SVG made for this app (no image files from elsewhere). Their CSS,
@@ -29,11 +32,14 @@ STATIC = APP_DIR / "static"
 ART = APP_DIR / "art"
 
 LEVELS = ["Low", "Medium", "High"]
-LEVEL_COLOR = {"Low": "#5f8a68", "Medium": "#d99023", "High": "#b8352f"}  # = config.toml
+LEVEL_COLOR = {"Low": "#3fae7f", "Medium": "#f2a541", "High": "#ef6461"}  # = config.toml
 # A flag sends extra help (promotion, foster), so the levels are worded as help, not as a
 # judgement of the animal (see docs/model_results.md, "Groups").
 LEVEL_HEADLINE = {"High": "Needs extra help now", "Medium": "Worth watching",
                   "Low": "Likely to move on"}
+NAMED_HEADLINE = {"High": "{name} needs extra help now", "Medium": "{name} is worth watching",
+                  "Low": "{name} will likely move on soon"}
+TILT = (-1.2, 0.8, -0.4, 1.1)      # Weekly cards hang a little crooked, like real name tags
 LEVEL_BODY = {   # {days}: the long-stay limit
     "High": "About half of past animals that scored this high stayed over {days} days. "
             "A good candidate for a foster home or a promotion slot this week.",
@@ -244,13 +250,36 @@ def _is_baby(stage):
     return stage in ("Kitten", "Puppy")
 
 
-def kennel_avatar_html(animal_type, age_days, color, age_bins, animate=False, nonce=0):
-    stage = life_stage(animal_type, age_days, age_bins)
-    tag = f'<span class="tag">{html.escape(stage)}</span>' if stage else ""
-    # Focusable so a click plays the hearts (pure CSS, see .lsr-pet in app/theme.css).
-    return (f'<div class="lsr-avatar-box lsr-pet" tabindex="0" title="Pet me" '
-            f'style="background:{AVATAR_BG.get(animal_type, AVATAR_BG["Dog"])}">'
-            f'{avatar_svg(animal_type, _is_baby(stage), color, animate, nonce, hearts=True)}{tag}</div>')
+# ----------------------------------------------------------------------
+# The 3D buddy (app/components/buddy.html): its look comes from the same colour parsing
+# as the drawings, its mood from the risk level. The drawing is sent along as a fallback
+# for browsers without WebGL or without access to the three.js CDN.
+BUDDY_LINES = {
+    "idle": "Fill in my card and press the button to see how my odds look.",
+    "happy": "Most animals like me find a home within a month.",
+    "calm": "I might need a little extra attention.",
+    "sad": "I could use a foster home or a spotlight this week.",
+}
+
+
+def _buddy_coat(color):
+    main, patch, pattern, point = _fur(color)
+    if pattern == "point":
+        return {"base": main, "patch": point, "pattern": "point"}
+    if pattern == "patches":
+        light = main in (FUR["white"], FUR["cream"])
+        return {"base": main, "patch": PAINT["patch_orange"], "pattern": "calico" if light else "patched"}
+    return {"base": main, "patch": patch, "pattern": pattern or ("patched" if patch else "solid")}
+
+
+def buddy_payload(animal_type, age_days, color, age_bins, level, name):
+    species = animal_type if animal_type in AVATAR_BG else "Dog"
+    stage = life_stage(species, age_days, age_bins)
+    mood = {"Low": "happy", "Medium": "calm", "High": "sad"}.get(level, "idle")
+    return {"species": species, "coat": _buddy_coat(color), "mood": mood,
+            "stage": "baby" if _is_baby(stage) else ("senior" if stage and stage.startswith("Senior") else "adult"),
+            "tag": stage or "", "name": html.escape(name), "line": BUDDY_LINES[mood],
+            "fallback": avatar_svg(species, _is_baby(stage), color)}
 
 
 # ----------------------------------------------------------------------
@@ -261,7 +290,7 @@ def empty_state_html(n_past):
 <div class="lsr-empty">
 {_art("sleeping_pets.svg")}
 <div class="head">No one on the card yet</div>
-<p>Tell us about a new arrival on the kennel card, then press <b>Score this animal</b>.
+<p>Tell us about a new arrival on the kennel card, then press <b>Check the odds</b>.
 We'll compare them with {n_past:,} cats and dogs who came before.</p>
 </div>"""
 
@@ -271,7 +300,7 @@ We'll compare them with {n_past:,} cats and dogs who came before.</p>
 # low scores stay readable), the percentage in the middle, the level cut-offs as ticks.
 # Styles: .lsr-dial in app/theme.css.
 DIAL_CX, DIAL_CY, DIAL_R = 160, 168, 128      # SVG viewBox -10 0 340 200
-DIAL_EMPTY = "#c9d1c7"
+DIAL_EMPTY = "#dccfbd"
 
 
 def _pt(cx, cy, r, v):
@@ -279,19 +308,20 @@ def _pt(cx, cy, r, v):
     return cx + r * math.cos(a), cy - r * math.sin(a)
 
 
-def dial_html(p, level, flag, high, days_limit, note_html=""):
+def dial_html(p, level, flag, high, days_limit, note_html="", name=None):
     """p: probability or None (empty dial). level: Low / Medium / High or None.
-    days_limit: the long-stay limit in days, for the wording."""
+    days_limit: the long-stay limit in days, for the wording. name: the animal's name
+    (already HTML-escaped) for the headline, if one was given."""
     cx, cy, r = DIAL_CX, DIAL_CY, DIAL_R
     track = f"M{cx - r},{cy} A{r},{r} 0 0 1 {cx + r},{cy}"
     ticks = ""
     # The two cut-offs sit close together, so their labels point away from each other.
-    for v, name, anchor, dx in [(flag, "Medium", "end", -4), (high, "High", "start", 4)]:
+    for v, cut, anchor, dx in [(flag, "Medium", "end", -4), (high, "High", "start", 4)]:
         x0, y0 = _pt(cx, cy, r - 15, v)
         x1, y1 = _pt(cx, cy, r + 19, v)
         ticks += (f'<line class="tick" x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}"/>'
                   f'<text class="cut" x="{x1 + dx:.1f}" y="{y1 - 4:.1f}" text-anchor="{anchor}">'
-                  f'{name} from {v * 100:.0f}%</text>')
+                  f'{cut} from {v * 100:.0f}%</text>')
     ends = (f'<text class="end" x="{cx - r}" y="{cy + 22}" text-anchor="middle">0%</text>'
             f'<text class="end" x="{cx + r}" y="{cy + 22}" text-anchor="middle">100%</text>')
     color = LEVEL_COLOR.get(level, DIAL_EMPTY)
@@ -299,7 +329,7 @@ def dial_html(p, level, flag, high, days_limit, note_html=""):
         fill = knob = ""
         number = '<span class="dash">—</span>'
         head, body = "Waiting for an animal", (
-            "Fill in the kennel card and press <b>Score this animal</b>.")
+            "Fill in the kennel card and press <b>Check the odds</b>.")
     else:
         pos = math.sqrt(max(0.0, min(1.0, p))) * 100
         fill = (f'<path class="fill" d="{track}" pathLength="100" stroke="{color}" '
@@ -311,7 +341,7 @@ def dial_html(p, level, flag, high, days_limit, note_html=""):
         # The number counts up from 0 (a CSS counter, see .lsr-dial .count in theme.css).
         number = (f'<span class="count" style="--n:{max(1, round(p * 100))}"></span>'
                   if p >= 0.01 else "&lt;1%")
-        head = LEVEL_HEADLINE[level]
+        head = LEVEL_HEADLINE[level] if not name else NAMED_HEADLINE[level].format(name=name)
         body = LEVEL_BODY[level].format(days=days_limit)
     chips = "".join(
         f'<span class="chip{" on" if n == level else ""}" style="--c:{LEVEL_COLOR[n]}">'
@@ -340,7 +370,7 @@ HOUSE_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"
 def kennel_cards_html(cards, days_limit, age_bins):
     """The Weekly list's slot animals as name tags: the animal's drawing hangs on top,
     the rank is on a collar tag, and a badge says the animal has a promotion / foster slot.
-    cards: dicts with rank, id, species, age (text), age_days, breed, color, intake,
+    cards: dicts with rank, id, name (may be empty), species, age (text), age_days, breed, color, intake,
     risk (0-1), level and why: [{"input", "value", "points"}, ...] (from explain_one)."""
     items = []
     for i, c in enumerate(cards):
@@ -350,13 +380,13 @@ def kennel_cards_html(cards, days_limit, age_bins):
         species = c["species"] if c["species"] in AVATAR_BG else "Dog"
         stage = life_stage(species, c.get("age_days"), age_bins)
         drawing = avatar_svg(species, _is_baby(stage), c.get("color", ""))
-        who = ", ".join(x for x in [c["species"], c["age"]] if x)
+        who = ", ".join(x for x in [c["species"], c["age"], c["id"] if c.get("name") else ""] if x)
         items.append(f"""
-<article class="lsr-kc" style="--c:{LEVEL_COLOR[c['level']]};--d:{i * 70}ms">
+<article class="lsr-kc" style="--c:{LEVEL_COLOR[c['level']]};--d:{i * 70}ms;--tilt:{TILT[i % 4]}deg">
   <div class="hang" style="background:{AVATAR_BG[species]}">{drawing}</div>
   <span class="slot">{HOUSE_ICON}Slot</span>
   <span class="rank" title="Rank">{c['rank']}</span>
-  <div class="id">{html.escape(str(c['id']))}</div>
+  <div class="id">{html.escape(c.get('name') or str(c['id']))}</div>
   <div class="who">{html.escape(who)}</div>
   <div class="breed">{html.escape(c['breed'])}</div>
   <div class="lvl">{LEVEL_HEADLINE[c['level']]}</div>

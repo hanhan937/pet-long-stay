@@ -99,10 +99,12 @@ open ~4.6 s slower), so after editing the code, stop the app (Ctrl+C) and start 
 Three screens. Predict and Explore started from the proposal Section 5 sketch; the Weekly
 list and the animated views were added later.
 
-- **Predict**: the intake form (a "kennel card") on the left. On the right: a 3D field of
-  every past animal (three.js, one dot per intake, one ridge per age group, placed by its
-  model score; the animal being scored appears as a red beam and similar past animals are
-  highlighted), the risk dial (risk %, Low/Medium/High worded as "Likely to move on" /
+- **Predict**: the intake form (a "kennel card") on the left, topped by a cartoon cat or dog
+  (three.js) that takes its species, coat colour and age from the form and its expression
+  from the risk level; an optional name is only used for display. On the right: a 3D field
+  of every past animal (three.js, one paw print per intake, one ridge per age group, placed
+  by its model score; the animal being scored appears as a coral beam and similar past
+  animals are highlighted), the risk dial (risk %, Low/Medium/High worded as "Likely to move on" /
   "Worth watching" / "Needs extra help now"), what pushes the score up, and similar past
   animals (same type, age group, intake type and condition: median stay and share staying
   more than 30 days), plus a "how long similar animals stayed" curve.
@@ -110,7 +112,8 @@ list and the animated views were added later.
   intakes, one row per animal (column names as in `docs/model_interface.md`; an Austin Animal
   Center intake export works as is), or try the built-in sample of made-up rows. The model
   ranks them by long-stay risk (`predict_batch`), the top N get promotion / foster slots and
-  are shown as kennel cards with the reasons behind each score (`explain_one`), rows that
+  are shown as name-tag cards (a drawing in the animal's colours, and the name if the file
+  has an optional `Name` column) with the reasons behind each score (`explain_one`), rows that
   cannot be scored are listed with the reason, and the ranking can be downloaded as CSV. Up
   to 5,000 rows per file.
 - **Explore**: a streamgraph of every week of intakes from 2013 to 2024 (d3), split by how
@@ -123,12 +126,18 @@ The "still in the shelter" curves only include animals that have left, because i
 an outcome are not in the cleaned data. So they are not censoring-adjusted (Kaplan-Meier)
 estimates.
 
-**Look.** Colours and fonts are set in `.streamlit/config.toml` (light theme only, because
-the animated views use the same colours); page styles are in `app/theme.css`. The animated
+**Look.** Warm and friendly: cream paper, plum ink, periwinkle as the main colour, mint /
+honey / coral for the three risk levels, Fredoka for headings and Nunito for text. Colours
+and fonts are set in `.streamlit/config.toml` (light theme only, because the animated views
+use the same colours); page styles are in `app/theme.css`. Each page title has a pile of
+floating pet toys next to it (`playroom.html`, decoration only). While the app is running, a
+puppy runs along a progress bar at the top; the 3D field shows its real download progress as
+paw prints, and its walk-in animation plays once per visit. The animated
 views are HTML templates in `app/components/` (three.js and d3 load from the jsDelivr CDN,
 so they need internet access, and the 3D field needs WebGL, i.e. hardware acceleration
 turned on in the browser). Without these, the two panels show a short message saying
-why, and the rest of the app works as usual. Their data is in `app/static/`, served by Streamlit's
+why, the kennel card shows a flat drawing instead of the 3D pet, and the rest of the app
+works as usual. Their data is in `app/static/`, served by Streamlit's
 static file serving and committed: `herd.bin` holds three bytes per past intake (score,
 outcome, species, age group, intake type, condition) with no IDs, names or dates. Each past
 animal's score is out-of-fold (3-fold cross-validation grouped by Animal ID), so it comes

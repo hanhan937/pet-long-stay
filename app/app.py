@@ -28,15 +28,15 @@ The risk percentage, risk level and top factors come from the model
 historical statistics from the cleaned data.
 """
 
+import html
 import json
 import sys
 from pathlib import Path
 
 import streamlit as st
 
-from app_visuals import (LOGO_SVG, component, dial_html, empty_state_html, herd_info,
-                         herd_ready, kennel_avatar_html, kennel_cards_html, river_data,
-                         show_html)
+from app_visuals import (LOGO_SVG, buddy_payload, component, dial_html, empty_state_html,
+                         herd_info, herd_ready, kennel_cards_html, river_data, show_html)
 
 # pandas, scikit-learn and altair take ~4 s to import on a cold start, and nothing can be
 # drawn while a module-level import runs. So they are imported inside the functions that
@@ -58,10 +58,10 @@ AGE_LIMITS = {"days": (0, 6), "weeks": (1, 8), "months": (1, 11), "years": (1, 2
 ALL = "All"
 
 # Chart colors, matching .streamlit/config.toml (single series -> one hue).
-SERIES = "#3a4da8"             # bluebonnet
-REFERENCE = "#5d6b72"          # reference lines and the "all animals" comparison curve
-INK = "#22313a"
-SEQUENTIAL = ["#e6eaf6", "#24337f"]   # one hue, light -> dark (heatmap)
+SERIES = "#5b6ee1"             # periwinkle
+REFERENCE = "#9c99b2"          # reference lines and the "all animals" comparison curve
+INK = "#2d2a45"
+SEQUENTIAL = ["#e9ecfc", "#3644b0"]   # one hue, light -> dark (heatmap)
 # Age groups as shown to people. The data puts exactly 1 year in the younger group.
 AGE_DISPLAY = {"under 2 months": "under 2 months", "2-12 months": "2 months to 1 year",
                "1-7 years": "over 1 to 7 years", "7+ years": "over 7 years"}
@@ -69,35 +69,35 @@ LEVEL_TEXT = {"High": "High", "Medium": "Medium", "Low": "Low"}
 WEEKLY_MAX_ROWS = 5000
 WALL_MAX = 24              # kennel cards shown at most (the table lists every row)
 # Weekly list: columns of the template / sample file (names from docs/model_interface.md).
-WEEKLY_COLUMNS = ["Animal ID", "Animal Type", "Age upon Intake", "Sex upon Intake", "Breed",
-                  "Color", "Intake Type", "Intake Condition", "intake_time", "shelter_count",
+WEEKLY_COLUMNS = ["Animal ID", "Name", "Animal Type", "Age upon Intake", "Sex upon Intake",
+                  "Breed", "Color", "Intake Type", "Intake Condition", "intake_time", "shelter_count",
                   "shelter_count_same", "intakes_prev_7d"]
 # Made-up example rows (not real animals) to try the Weekly list without a file. The last
 # two rows are invalid on purpose, to show how errors are reported.
 WEEKLY_SAMPLE = [
-    ["DEMO-01", "Dog", "3 years", "Intact Male", "Pit Bull Mix", "Brown/White", "Stray",
+    ["DEMO-01", "Biscuit", "Dog", "3 years", "Intact Male", "Pit Bull Mix", "Brown/White", "Stray",
      "Normal", "2025-03-03 10:15", 980, 520, 310],
-    ["DEMO-02", "Cat", "3 weeks", "Intact Female", "Domestic Shorthair", "Brown Tabby",
+    ["DEMO-02", "Mochi", "Cat", "3 weeks", "Intact Female", "Domestic Shorthair", "Brown Tabby",
      "Stray", "Nursing", "2025-03-03 14:40", 980, 455, 310],
-    ["DEMO-03", "Dog", "10 years", "Neutered Male", "Labrador Retriever Mix", "Black",
+    ["DEMO-03", "Duke", "Dog", "10 years", "Neutered Male", "Labrador Retriever Mix", "Black",
      "Owner Surrender", "Aged", "2025-03-04 09:05", "", "", ""],
-    ["DEMO-04", "Cat", "2 years", "Spayed Female", "Domestic Shorthair", "Calico",
+    ["DEMO-04", "Pepper", "Cat", "2 years", "Spayed Female", "Domestic Shorthair", "Calico",
      "Owner Surrender", "Normal", "2025-03-04 16:30", 990, 460, 305],
-    ["DEMO-05", "Dog", "6 months", "Intact Female", "Chihuahua Shorthair Mix", "Tan",
+    ["DEMO-05", "Noodle", "Dog", "6 months", "Intact Female", "Chihuahua Shorthair Mix", "Tan",
      "Stray", "Normal", "2025-03-05 11:20", "", "", ""],
-    ["DEMO-06", "Dog", "5 years", "Neutered Male", "German Shepherd", "Black/Tan",
+    ["DEMO-06", "Bruno", "Dog", "5 years", "Neutered Male", "German Shepherd", "Black/Tan",
      "Stray", "Injured", "2025-03-05 13:45", 1001, 531, 298],
-    ["DEMO-07", "Cat", "", "Intact Male", "Domestic Medium Hair", "Gray", "Stray",
+    ["DEMO-07", "Smokey", "Cat", "", "Intact Male", "Domestic Medium Hair", "Gray", "Stray",
      "Sick", "2025-03-06 08:50", "", "", ""],
-    ["DEMO-08", "Dog", "2 years", "Spayed Female", "American Staffordshire Terrier",
+    ["DEMO-08", "Luna", "Dog", "2 years", "Spayed Female", "American Staffordshire Terrier",
      "Blue/White", "Public Assist", "Normal", "2025-03-06 15:10", "", "", ""],
-    ["DEMO-09", "Cat", "8 months", "Neutered Male", "Siamese Mix", "Seal Point",
+    ["DEMO-09", "Ziggy", "Cat", "8 months", "Neutered Male", "Siamese Mix", "Seal Point",
      "Abandoned", "Normal", "2025-03-07 10:00", "", "", ""],
-    ["DEMO-10", "Dog", "1 years", "Intact Male", "Beagle Mix", "Tricolor", "Stray",
+    ["DEMO-10", "Scout", "Dog", "1 years", "Intact Male", "Beagle Mix", "Tricolor", "Stray",
      "Normal", "2025-03-08 12:30", "", "", ""],
-    ["DEMO-11", "Rabbit", "1 years", "Intact Female", "Lop Ear", "White", "Stray",
+    ["DEMO-11", "Clover", "Rabbit", "1 years", "Intact Female", "Lop Ear", "White", "Stray",
      "Normal", "2025-03-08 13:00", "", "", ""],
-    ["DEMO-12", "Dog", "4 years", "Neutered Male", "Boxer Mix", "Brindle", "Stray",
+    ["DEMO-12", "Tank", "Dog", "4 years", "Neutered Male", "Boxer Mix", "Brindle", "Stray",
      "Normal", "", "", "", ""],
 ]
 CROWDING_FIELDS = {        # model input -> form label (all optional)
@@ -194,8 +194,13 @@ def fmt_days(d):
 
 # ----------------------------------------------------------------------
 # Screens
-def hero(title, text):
-    show_html(f'<div class="lsr-hero"><h1>{title}</h1><p>{text}</p></div>')
+def hero(title, text, seed=1):
+    """Page title and intro on the left, floating pet toys (decoration) on the right."""
+    c1, c2 = st.columns([1.45, 1], vertical_alignment="center")
+    with c1:
+        show_html(f'<div class="lsr-hero"><h1>{title}</h1><p>{text}</p></div>')
+    with c2:
+        component("playroom.html", {"seed": seed}, height=250)
 
 
 def panel_title(title, sub=None):
@@ -233,7 +238,8 @@ def herd_payload(shown, result, depth):
     p = result["long_stay_probability"]
     groups = info["age_groups"]
     lane = groups.index(shown["age_group"]) if shown["age_group"] in groups else len(groups) - 1
-    payload["animal"] = {"score": p, "label": f"This {t.lower()}: {fmt_pct(p)}", "lane": lane}
+    who = st.session_state.get("in_name", "").strip() or f"This {t.lower()}"
+    payload["animal"] = {"score": p, "label": f"{who}: {fmt_pct(p)}", "lane": lane}
     if depth is not None:
         def index(values, value, level):
             return values.index(value) if depth <= level and value in values else None
@@ -250,16 +256,19 @@ def predict_page():
     days_limit = meta["settings"]["long_stay_days"]
     dd = meta["dropdowns"]
     hero("Who will still be here in a month?",
-         f"Describe a cat or dog on the day it arrives. The model compares it with "
+         f"Tell us about a cat or dog on the day it arrives. We compare it with "
          f"<strong>{meta['version']['source_rows']:,} past arrivals</strong> at the Austin "
-         "Animal Center and estimates the chance it stays longer than "
-         f"{days_limit} days, early enough to line up a foster home or a promotion slot.")
+         "Animal Center and estimate the chance it stays longer than "
+         f"{days_limit} days, early enough to line up a foster home or a spotlight.", seed=1)
     left, right = st.columns([1, 2.15], gap="large")
 
     with left, st.container(key="kennel"):
-        avatar_slot = st.empty()          # filled below, once the inputs are known
+        buddy_slot = st.empty()           # filled below, once the inputs are known
         show_html('<div class="lsr-card-title">Kennel card</div>'
                   '<div class="lsr-card-sub">What staff know at intake</div>')
+        st.session_state.setdefault("in_name", "Biscuit")
+        name = st.text_input("Name (optional, not used by the model)", key="in_name",
+                             max_chars=24).strip()
         animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
         c1, c2 = st.columns([1, 1])
         st.session_state.setdefault("in_unit", "years")
@@ -289,7 +298,8 @@ def predict_page():
             crowding = {k: st.number_input(label, min_value=0, max_value=5000, value=None,
                                            step=1, key=f"in_{k}")
                         for k, label in CROWDING_FIELDS.items()}
-        clicked = st.button("Score this animal", type="primary", width="stretch")
+        clicked = st.button("Check the odds", type="primary", width="stretch",
+                            icon=":material/pets:")
 
     days = age_in_days(age_value, age_unit, meta["age"]["unit_days"])
     inputs = {
@@ -300,43 +310,47 @@ def predict_page():
     }
     if clicked:
         st.session_state["predicted_inputs"] = inputs
-        st.session_state["score_clicks"] = st.session_state.get("score_clicks", 0) + 1
     shown = st.session_state.get("predicted_inputs")
-    # The drawing follows the form as it is filled in; on a click it blinks and wiggles.
-    with avatar_slot:
-        show_html(kennel_avatar_html(animal_type, days, color, meta["age"]["group_bins_days"],
-                                     animate=clicked,
-                                     nonce=st.session_state.get("score_clicks", 0)))
 
     with right:
         if shown is not None and shown != inputs:
-            st.caption(":material/edit: The kennel card changed. Press **Score this animal** "
+            st.caption(":material/edit: The kennel card changed. Press **Check the odds** "
                        "again to update.")
         result = factors = None
         stats = text = depth = None
         if shown is not None:
-            with st.spinner("Scoring..."):
-                result, factors = score(tuple(sorted(model_record(shown).items())))
+            result, factors = score(tuple(sorted(model_record(shown).items())))
             stats, text, depth = similar_animals(shown, meta)
+    # The 3D buddy follows the form as it is filled in; once scored, its mood shows the level.
+    level = (result["risk_level"] if result is not None and not result["error"]
+             and shown == inputs else None)
+    with buddy_slot:
+        component("buddy.html", buddy_payload(
+            animal_type, days, color, meta["age"]["group_bins_days"], level,
+            name or ("Kitty" if animal_type == "Cat" else "Buddy")), height=200)
+
+    who = html.escape(name) or f"this {animal_type.lower()}"
+    with right:
 
         if herd_ready():
             with st.container(key="field"):
                 n = herd_info()["n"]
-                how = ("One ridge per age group; in each column the blue base stayed over "
-                       f"{days_limit} days, the green top left sooner.")
+                how = ("Every paw print is one past animal, placed by its score. One ridge per "
+                       f"age group; in each column the blue base stayed over {days_limit} days, "
+                       "the mint top left sooner.")
                 if result is not None and not result["error"]:
-                    sub = (f"The red beam is this {shown['animal_type'].lower()}. Darker dots are "
-                           f"past {text}. {how}")
+                    sub = f"The coral beam is {who}. Darker prints are past {text}. {how}"
+                    title = f"Where {who} lands among {n:,} past arrivals"
                 else:
-                    sub = (f"Each dot is a past cat or dog, placed by its score. {how} "
-                           "Hover for numbers, drag to turn.")
-                panel_title(f"Where this animal lands among {n:,} past arrivals", sub)
+                    sub = f"{how} Hover for numbers, drag to turn."
+                    title = f"{n:,} past arrivals, one paw print each"
+                panel_title(title, sub)
                 component("herd.html", herd_payload(shown, result, depth), height=300)
                 st.caption("Past animals are scored by a model that never saw them (3-fold "
                            "cross-validation grouped by animal).")
 
         with st.container(key="result"):
-            prediction_card(shown, result, days_limit)
+            prediction_card(shown, result, days_limit, html.escape(name))
 
         f1, f2 = st.columns(2, gap="medium")
         with f1, st.container(key="factors", height="stretch"):
@@ -351,9 +365,9 @@ def predict_page():
                 show_html(f"""
 <p class="lsr-panel-sub">Past intakes of {text}.</p>
 <div style="display:flex;gap:28px;margin:6px 0 4px;flex-wrap:wrap">
-  <div><div style="font-weight:800;letter-spacing:-0.03em;font-size:30px;line-height:1.1;white-space:nowrap">
+  <div><div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:32px;line-height:1.1;white-space:nowrap">
     {fmt_days(stats['median_days'])}</div><div class="lsr-panel-sub">median stay</div></div>
-  <div><div style="font-weight:800;letter-spacing:-0.03em;font-size:30px;line-height:1.1;white-space:nowrap">
+  <div><div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:32px;line-height:1.1;white-space:nowrap">
     {stats['long_stay_rate']:.0%}</div>
     <div class="lsr-panel-sub">stayed over {days_limit} days</div></div>
 </div>""")
@@ -381,7 +395,7 @@ def predict_page():
             st.json({"record": model_record(shown), "result": result, "factors": factors})
 
 
-def prediction_card(shown, result, days_limit):
+def prediction_card(shown, result, days_limit, name=""):
     if shown is None or result is None:
         # Nothing scored yet. This must not load the model: on a cold start that would
         # hold up the rest of the first page by ~2 s (it is preloaded at the end instead).
@@ -413,7 +427,7 @@ def prediction_card(shown, result, days_limit):
                  "low then, so the order between animals is more reliable than the exact "
                  "number.")
     note_html = "".join(f'<div class="note">{n}</div>' for n in notes)
-    show_html(dial_html(p, level, flag, high, days_limit, note_html))
+    show_html(dial_html(p, level, flag, high, days_limit, note_html, name or None))
 
 
 FACTOR_VALUE = {
@@ -448,9 +462,9 @@ def top_factors(shown, result, factors):
 <div style="margin:10px 0 12px">
   <div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">
     <span><b>{f['input'].capitalize()}</b>: {value}</span>
-    <span style="white-space:nowrap;color:#b8352f;font-weight:700">+{pts_text} pts</span></div>
-  <div style="height:8px;background:#eef1ea;border-radius:4px;margin-top:5px;overflow:hidden">
-    <div style="width:{width:.0f}%;height:100%;background:#b8352f;border-radius:4px"></div></div>
+    <span style="white-space:nowrap;color:#ef6461;font-weight:800">+{pts_text} pts</span></div>
+  <div style="height:10px;background:#f4eee4;border-radius:6px;margin-top:5px;overflow:hidden">
+    <div style="width:{width:.0f}%;height:100%;background:#ef6461;border-radius:6px"></div></div>
 </div>""")
     show_html("".join(rows))
     st.caption(f"Points added compared with {baseline}. This describes the model, not the "
@@ -531,7 +545,7 @@ def score_batch(data):
         "Level": out["risk_level"].map(LEVEL_TEXT),
         "Upload row": rows + 1,
     })
-    for canon, label in [("Animal Type", "Type"), ("Age upon Intake", "Age"),
+    for canon, label in [("Name", "Name"), ("Animal Type", "Type"), ("Age upon Intake", "Age"),
                          ("Sex upon Intake", "Sex"), ("Breed", "Breed"), ("Color", "Color"),
                          ("Intake Type", "Intake type"), ("Intake Condition", "Condition")]:
         c = column(canon) or (column("age_days") if canon == "Age upon Intake" else None)
@@ -555,6 +569,8 @@ def score_batch(data):
         except ValueError:
             pass
     table["Why"] = why
+    if "Name" in table:                       # optional column: show it next to the ID
+        table.insert(2, "Name", table.pop("Name"))
     ok = table["Error"].isna()
     return table[ok].reset_index(drop=True), table[~ok].reset_index(drop=True), None
 
@@ -564,7 +580,7 @@ def weekly_page():
     hero("This week's arrivals, most in need first",
          "Upload the week's intakes and set how many foster homes or promotion slots you "
          "have. The animals most likely to stay over "
-         f"{days_limit} days come first, each with the reasons behind its score.")
+         f"{days_limit} days come first, each with the reasons behind its score.", seed=2)
     st.caption("One row per intake. Columns and accepted values are in "
                "`docs/model_interface.md`; an Austin Animal Center intake export works as is. "
                "The shelter-crowding columns are optional.")
@@ -591,8 +607,7 @@ def weekly_page():
         return
 
     name, data = source
-    with st.spinner("Scoring..."):
-        scored, failed, message = score_batch(data)
+    scored, failed, message = score_batch(data)
     if message:
         st.error(f"**{name}**: {message}")
         return
@@ -622,6 +637,7 @@ def weekly_page():
         if len(top):
             from src.features import parse_age
             cards = [{"rank": int(r["Rank"]), "id": r["Animal ID"],
+                      "name": r["Name"].strip() if isinstance(r.get("Name"), str) else "",
                       "species": str(r.get("Type", "") or ""),
                       "age": str(r.get("Age", "unknown age")),
                       "age_days": parse_age(r.get("Age")),
@@ -686,7 +702,7 @@ def explore_page():
          f"{v['source_rows']:,} cats and dogs arrived at the Austin Animal Center between "
          f"{v['intake_from'][:4]} and {v['intake_to'][:4]}. Most left within days; one in "
          f"five stayed longer than {days_limit} days. Filter by animal, age and intake type "
-         "to see who waits.")
+         "to see who waits.", seed=3)
     f1, f2, f3 = st.columns(3)
     t = f1.selectbox("Animal type", [ALL] + meta["dropdowns"]["Animal Type"], key="ex_type")
     a = f2.selectbox("Age group", [ALL] + meta["age"]["group_labels"], key="ex_age",
@@ -761,14 +777,15 @@ def explore_page():
 # spec as a plain dict and is cached by its inputs; draw() sends that dict straight to
 # st.vega_lite_chart. A page switch or a repeated filter then skips Altair entirely.
 CHART_CONFIG = {           # matches .streamlit/config.toml and app/theme.css
-    "background": "transparent", "font": "Plus Jakarta Sans",
+    "background": "transparent", "font": "Nunito",
     "view": {"stroke": None},
-    "axis": {"labelColor": "#5b6970", "titleColor": "#5b6970", "labelFontSize": 12,
-             "titleFontSize": 12, "titleFontWeight": 600, "gridColor": "#eef1ea",
-             "domainColor": "#e1e6df", "tickColor": "#e1e6df", "labelPadding": 6},
-    "legend": {"labelColor": "#1f2d35", "labelFontSize": 12, "titleColor": "#5b6970",
+    "axis": {"labelColor": "#6d6a85", "titleColor": "#6d6a85", "labelFontSize": 12,
+             "titleFontSize": 12, "titleFontWeight": 600, "gridColor": "#f4eee4",
+             "domainColor": "#ece3d6", "tickColor": "#ece3d6", "labelPadding": 6},
+    "legend": {"labelColor": "#2d2a45", "labelFontSize": 12, "titleColor": "#6d6a85",
                "symbolType": "circle"},
-    "text": {"font": "Plus Jakarta Sans"},
+    "text": {"font": "Nunito"},
+    "bar": {"cornerRadiusEnd": 5},
 }
 
 
@@ -1009,6 +1026,20 @@ for k in list(st.session_state):
         st.session_state[k] = st.session_state[k]
 
 show_html(f"<style>{(ROOT / 'app' / 'theme.css').read_text(encoding='utf-8')}</style>")
+# Shown while the app is running (CSS in theme.css): a puppy runs along a progress track.
+PUP = ('<svg class="pup" viewBox="0 0 40 30" aria-hidden="true"><g class="bob">'
+       '<path class="tail" d="M8 13 q-5-4-4-9" fill="none" stroke="#2d2a45" stroke-width="2.4" stroke-linecap="round"/>'
+       '<rect class="leg" x="11" y="17" width="3.6" height="8" rx="1.8" fill="#d9b07c" stroke="#2d2a45" stroke-width="1.6"/>'
+       '<rect class="leg b" x="22" y="17" width="3.6" height="8" rx="1.8" fill="#d9b07c" stroke="#2d2a45" stroke-width="1.6"/>'
+       '<ellipse cx="18" cy="15" rx="11" ry="6.5" fill="#d9b07c" stroke="#2d2a45" stroke-width="2"/>'
+       '<circle cx="30" cy="10" r="6.5" fill="#d9b07c" stroke="#2d2a45" stroke-width="2"/>'
+       '<ellipse cx="28" cy="9" rx="2.6" ry="4.4" fill="#9a6a43" stroke="#2d2a45" stroke-width="1.6" transform="rotate(25 28 9)"/>'
+       '<circle cx="32.5" cy="9" r="1.2" fill="#2d2a45"/><circle cx="36.4" cy="11.4" r="1.3" fill="#2d2a45"/>'
+       '</g></svg>')
+show_html('<div class="lsr-loader" role="status" aria-live="polite"><div class="msg">'
+          '<span>Sniffing through past arrivals…</span><span>Comparing with similar animals…</span>'
+          '<span>Almost there, wagging…</span></div>'
+          f'<div class="track"><div class="fill">{PUP}</div></div></div>')
 
 # Header bar: title on the left, the three screens on the right.
 h1, h2 = st.columns([3, 2], vertical_alignment="center")
@@ -1019,6 +1050,9 @@ with h1:
 screen = h2.segmented_control("Screen", ["Predict", "Weekly list", "Explore"],
                               default="Predict", key="screen",
                               label_visibility="collapsed", width="stretch")
+show_html('<div class="lsr-trail">' + "".join(          # decoration: paw prints walking by
+    f'<i style="left:{4 + k * 4.2:.1f}%;animation-delay:{k * 0.35:.2f}s"></i>' for k in range(23))
+    + "</div>")
 if screen == "Explore":
     explore_page()
 elif screen == "Weekly list":
@@ -1037,8 +1071,8 @@ st.caption(
 
 # Preload the chart libraries and the model after the page has been drawn (first run
 # only; afterwards they are cached and this is a no-op), so the first Score and the first
-# Explore visit are fast. A click during these few seconds waits for them; the paw-print
-# bar at the top (app/theme.css) shows that the app is busy.
+# Explore visit are fast. A click during these few seconds waits for them; the puppy
+# loader at the top (app/theme.css) shows that the app is busy.
 if "altair" not in sys.modules:
     import altair  # noqa: F401
     import pandas  # noqa: F401

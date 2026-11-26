@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 
 /* Page styles on top of the theme in .streamlit/config.toml.
    Keyed containers (st.container(key=...)) get a "st-key-<key>" class; most panel rules
@@ -7,23 +7,24 @@
   --page: #fbf6ee;
   --card: #ffffff;
   --wash: #faf6ef;
-  --ink: #1f2d35;
-  --ink-soft: #5b6970;
-  --ink-faint: #8a969b;
-  --rule: #e9e1d4;
-  --rule-strong: #d8cdbb;
-  --bluebonnet: #3a4da8;
-  --focus: rgba(58, 77, 168, .16);
-  --sage: #5f8a68;
-  --marigold: #d99023;
-  --cardinal: #b8352f;
+  --ink: #2d2a45;
+  --ink-soft: #6d6a85;
+  --ink-faint: #9c99b2;
+  --rule: #ece3d6;
+  --rule-strong: #dccfbd;
+  --peri: #5b6ee1;
+  --focus: rgba(91, 110, 225, .18);
+  --mint: #3fae7f;
+  --honey: #f2a541;
+  --coral: #ef6461;
   --peach: #f6b38e;
   --peach-soft: #fdeee4;
   --mint-soft: #eaf6ef;
   --track: #f4eee4;
-  --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --r-panel: 22px;
-  --r-field: 12px;
+  --font: 'Nunito', system-ui, -apple-system, sans-serif;
+  --head: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --r-panel: 26px;
+  --r-field: 14px;
   --shadow-panel: 0 1px 2px rgba(80, 60, 30, .05), 0 16px 34px -24px rgba(80, 60, 30, .38);
 }
 
@@ -102,7 +103,7 @@ body,
 [data-testid="stButtonGroup"] button[aria-checked="true"] {
   background: #fff !important;
   color: var(--ink) !important;
-  box-shadow: 0 1px 2px rgba(31, 45, 53, .12), 0 4px 12px -6px rgba(31, 45, 53, .3) !important;
+  box-shadow: 0 1px 2px rgba(45, 42, 69, .12), 0 4px 12px -6px rgba(45, 42, 69, .3) !important;
 }
 
 /* ---------- Hero ---------- */
@@ -144,7 +145,7 @@ body,
 .st-key-curve,
 .st-key-river {
   background: var(--card);
-  border: 1px solid rgba(31, 45, 53, .06);
+  border: 1px solid rgba(45, 42, 69, .06);
   border-radius: var(--r-panel);
   padding: 1.35rem 1.5rem !important;
   box-shadow: var(--shadow-panel);
@@ -173,7 +174,7 @@ body,
 /* Panels from the original layout (Explore, Weekly list) */
 [class*="st-key-panel_"] {
   background: var(--card);
-  border: 1px solid rgba(31, 45, 53, .06);
+  border: 1px solid rgba(45, 42, 69, .06);
   border-radius: var(--r-panel);
   padding: 1.2rem 1.4rem !important;
   box-shadow: var(--shadow-panel);
@@ -188,12 +189,12 @@ body,
 /* The intake form as a kennel card: punched hole and a coloured clip strip. */
 .st-key-kennel {
   background: var(--card);
-  border: 1px solid rgba(31, 45, 53, .06);
+  border: 1px solid rgba(45, 42, 69, .06);
   border-radius: var(--r-panel);
   padding: 2.7rem 1.35rem 1.4rem !important;
   position: relative;
   box-shadow: var(--shadow-panel);
-  background-image: linear-gradient(90deg, var(--bluebonnet), #6476cc);
+  background-image: linear-gradient(90deg, var(--peri), #8e9cf0);
   background-size: 100% 9px;
   background-repeat: no-repeat;
 }
@@ -208,7 +209,7 @@ body,
   margin-left: -10px;
   border-radius: 50%;
   background: var(--page);
-  box-shadow: inset 0 1px 3px rgba(31, 45, 53, .35);
+  box-shadow: inset 0 1px 3px rgba(45, 42, 69, .35);
 }
 
 .lsr-card-title {
@@ -248,7 +249,7 @@ body,
 
 .stSelectbox [role="group"]:focus-within,
 [data-testid="stNumberInputContainer"]:focus-within {
-  border-color: var(--bluebonnet) !important;
+  border-color: var(--peri) !important;
   box-shadow: 0 0 0 4px var(--focus);
 }
 
@@ -270,15 +271,15 @@ body,
   min-height: 50px;
   font-weight: 700;
   font-size: 16px;
-  background: linear-gradient(180deg, #4a5dba, var(--bluebonnet)) !important;
+  background: linear-gradient(180deg, #6c7ee8, var(--peri)) !important;
   border: none !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 22px -12px rgba(58, 77, 168, .9);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 22px -12px rgba(91, 110, 225, .9);
   transition: transform .15s, box-shadow .15s;
 }
 
 [data-testid="stBaseButton-primary"]:hover {
   transform: translateY(-1px);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 26px -12px rgba(58, 77, 168, .95);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 26px -12px rgba(91, 110, 225, .95);
 }
 
 [data-testid="stBaseButton-secondary"] {
@@ -394,7 +395,7 @@ body,
 .lsr-dial .knob {
   transform: rotate(var(--to));
   animation: lsr-knob 1.2s cubic-bezier(.2, .8, .2, 1) both;
-  filter: drop-shadow(0 3px 4px rgba(31, 45, 53, .25));
+  filter: drop-shadow(0 3px 4px rgba(45, 42, 69, .25));
 }
 
 .lsr-dial .tick {
@@ -527,36 +528,6 @@ body,
 }
 
 /* ---------- Drawn animals (app_visuals.avatar_svg) ---------- */
-.lsr-avatar-box {
-  width: 150px;
-  height: 150px;
-  margin: 0 auto 0.6rem;
-  border-radius: 50%;
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.lsr-avatar-box svg {
-  width: 132px;
-  height: 132px;
-  overflow: visible;
-}
-
-.lsr-avatar-box .tag {
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--bluebonnet);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 11px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
 .lsr-avatar {
   overflow: visible;
 }
@@ -626,38 +597,6 @@ body,
 .lsr-avatar.scored .lsr-heart,
 .lsr-pet:focus .lsr-heart {
   animation-name: lsr-float;
-}
-
-.lsr-pet:active .lsr-eye {
-  animation-name: lsr-blink-b;
-}
-
-.lsr-pet:active .lsr-head {
-  animation-name: lsr-wiggle-b;
-}
-
-.lsr-pet:active .lsr-heart {
-  animation-name: lsr-float-b;
-}
-
-.lsr-pet {
-  cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .15s ease, box-shadow .15s ease;
-}
-
-.lsr-pet:hover {
-  transform: scale(1.03);
-  box-shadow: 0 10px 22px -14px rgba(80, 60, 30, .5);
-}
-
-.lsr-pet:active {
-  transform: scale(.97);
-}
-
-.lsr-pet:focus-visible {
-  box-shadow: 0 0 0 4px var(--focus);
 }
 
 @keyframes lsr-blink {
@@ -878,7 +817,7 @@ body,
   border-radius: 20px;
   padding: 56px 16px 14px;
   box-shadow: var(--shadow-panel);
-  color: #22313a;
+  color: #2d2a45;
   font-family: var(--font);
   animation: lsr-deal .55s cubic-bezier(.2,.8,.2,1) var(--d) both;
 }
@@ -936,7 +875,7 @@ body,
   align-items: center;
   font-size: 11.5px;
   font-weight: 700;
-  color: #3d7a55;
+  color: #2f8a63;
   background: var(--mint-soft);
   padding: 3px 9px;
   border-radius: 999px;
@@ -945,7 +884,7 @@ body,
 .lsr-kc .slot svg {
   width: 12px;
   height: 12px;
-  fill: #3d7a55;
+  fill: #2f8a63;
 }
 
 .lsr-kc .id {
@@ -984,7 +923,7 @@ body,
   font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.04em;
-  color: #1f2d35;
+  color: #2d2a45;
   margin-right: 4px;
 }
 
@@ -1024,7 +963,7 @@ body,
 .lsr-kc li b {
   font-weight: 700;
   display: block;
-  color: #1f2d35;
+  color: #2d2a45;
 }
 
 .lsr-kc li span {
@@ -1035,8 +974,8 @@ body,
   font-style: normal;
   font-weight: 800;
   font-size: 12px;
-  color: #b8352f;
-  background: #fbeceb;
+  color: #ef6461;
+  background: #fdecec;
   padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
@@ -1056,37 +995,276 @@ body,
   }
 }
 
-/* ---------- "Busy" bar: a trail of paw prints whenever the app is running ----------
-   Streamlit shows its running icon (stStatusWidgetRunningIcon) while a script run is in
-   progress, e.g. on the first load or right after a click. The bar follows that icon, so
-   a click always gets visible feedback even when the run behind it takes a moment. */
-.stApp:has([data-testid="stStatusWidgetRunningIcon"])::before {
-  content: "Sniffing through the records\2026";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 42px;
-  z-index: 999990;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-left: 112px;
-  font: 600 13.5px var(--font);
-  color: var(--ink-soft);
-  pointer-events: none;
-  background: rgba(251, 246, 238, .94) var(--paw-trail) no-repeat calc(50% - 100px) center / 100px 20px;
-  border-bottom: 1px solid var(--rule);
-  animation: lsr-busy-in .2s ease both;
+/* ---------- Friendly type and page wash ----------
+   Headings, big numbers and names use the rounded display face (Fredoka); everything
+   else stays in Nunito. Fredoka has wide letters, so no negative tracking. */
+.lsr-hero h1,
+.lsr-panel-title,
+.lsr-card-title,
+.lsr-mast .name,
+.lsr-dial .head,
+.lsr-dial .num,
+.lsr-empty .head,
+.lsr-kc .id,
+.lsr-kc .risk span,
+[data-testid="stMetricValue"],
+[class*="st-key-panel_"] [data-testid="stMarkdownContainer"] p strong,
+h1, h2, h3 {
+  font-family: var(--head) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
 }
 
-@keyframes lsr-busy-in {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: none;
-  }
+.lsr-hero h1 {
+  font-size: clamp(34px, 4.2vw, 54px);
+}
+
+.lsr-panel-title {
+  font-size: 21px;
+}
+
+[data-testid="stApp"] {
+  background:
+    radial-gradient(900px 420px at 92% -6%, rgba(255, 215, 114, .22), transparent 70%),
+    radial-gradient(800px 480px at -8% 8%, rgba(143, 211, 182, .2), transparent 70%),
+    var(--page);
+}
+
+[data-testid="stButtonGroup"] button p {
+  font-family: var(--head);
+  font-weight: 600;
+  font-size: 15.5px;
+}
+
+[data-testid="stButtonGroup"] button[aria-checked="true"] p {
+  color: var(--peri);
+}
+
+[data-testid="stBaseButton-primary"] {
+  border-radius: 18px !important;
+  box-shadow: 0 5px 0 #4152b8, 0 14px 24px -12px rgba(91, 110, 225, .9) !important;
+}
+
+[data-testid="stBaseButton-primary"] p {
+  font-family: var(--head);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+[data-testid="stBaseButton-primary"]:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #4152b8 !important;
+}
+
+[data-testid="stTextInputRootElement"] {
+  background: #fffdf9 !important;
+  border: 1px solid var(--rule) !important;
+  border-radius: var(--r-field) !important;
+}
+
+[data-testid="stTextInputRootElement"]:focus-within {
+  border-color: var(--peri) !important;
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+[data-testid="stTextInputRootElement"] input {
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+
+/* Hero: title on the left, the floating toys (app/components/playroom.html) on the right. */
+.lsr-hero {
+  max-width: 760px;
+}
+
+/* A row of paw prints walking under the masthead (decoration). */
+.lsr-trail {
+  height: 22px;
+  margin: 8px 0 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.lsr-trail i {
+  position: absolute;
+  top: 0;
+  width: 15px;
+  height: 15px;
+  opacity: 0;
+  background: no-repeat center / contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='%23cfc2ad'><ellipse cx='7' cy='9' rx='2.4' ry='3.1'/><ellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/><ellipse cx='17' cy='9' rx='2.4' ry='3.1'/><ellipse cx='20' cy='14' rx='2' ry='2.6'/><path d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/></g></svg>");
+  transform: rotate(90deg);
+  animation: lsr-step 9s linear infinite;
+}
+
+.lsr-trail i:nth-child(odd) {
+  top: 7px;
+}
+
+@keyframes lsr-step {
+  0% { opacity: 0; }
+  4% { opacity: 1; }
+  55% { opacity: 1; }
+  75%, 100% { opacity: 0; }
+}
+
+/* Weekly name tags hang a little crooked; hovering straightens one and its drawing wiggles. */
+.lsr-kc {
+  rotate: var(--tilt, 0deg);
+  transition: rotate .2s, translate .2s;
+}
+
+.lsr-kc:hover {
+  rotate: 0deg;
+  translate: 0 -3px;
+}
+
+.lsr-kc:hover .lsr-head {
+  animation: lsr-wiggle .6s ease;
+}
+
+/* ---------- Loading: a puppy runs along a track while the app is running ----------
+   Streamlit shows its running icon (stStatusWidgetRunningIcon) while a script run is in
+   progress, e.g. on the first load or right after a click; the loader follows that icon.
+   It waits 0.25 s before appearing, so quick runs do not flash it. The element itself is
+   drawn by app.py (.lsr-loader). */
+.lsr-loader {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 999990;
+  width: min(420px, calc(100vw - 32px));
+  transform: translate(-50%, -12px);
+  display: none;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 5px 0 var(--ink), 0 18px 34px -16px rgba(80, 60, 30, .45);
+  padding: 10px 16px 12px;
+  pointer-events: none;
+  font-family: var(--font);
+}
+
+.stApp:has([data-testid="stStatusWidgetRunningIcon"]) .lsr-loader {
+  display: block;
+  animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .25s both;
+}
+
+.element-container:has(.lsr-loader),
+[data-testid="stElementContainer"]:has(.lsr-loader) {
+  opacity: 1 !important;
+  height: 0;
+  margin: 0 !important;
+}
+
+@keyframes lsr-load-in {
+  from { opacity: 0; transform: translate(-50%, -24px) scale(.9); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.lsr-loader .msg {
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.lsr-loader .msg span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: lsr-msg 7.5s linear infinite;
+}
+
+.lsr-loader .msg span:nth-child(2) {
+  animation-delay: 2.5s;
+}
+
+.lsr-loader .msg span:nth-child(3) {
+  animation-delay: 5s;
+}
+
+@keyframes lsr-msg {
+  0% { opacity: 0; transform: translateY(8px); }
+  4%, 30% { opacity: 1; transform: none; }
+  34%, 100% { opacity: 0; transform: translateY(-8px); }
+}
+
+.lsr-loader .track {
+  position: relative;
+  height: 14px;
+  border-radius: 8px;
+  background: var(--track);
+  border: 1.5px solid var(--ink);
+}
+
+.lsr-loader .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6%;
+  border-radius: 7px;
+  background: repeating-linear-gradient(-45deg, var(--peri) 0 8px, #7d8ced 8px 16px);
+  animation: lsr-fill-run 6s cubic-bezier(.15, .7, .3, 1) .25s forwards, lsr-stripes .6s linear infinite;
+}
+
+@keyframes lsr-fill-run {
+  to { width: 92%; }
+}
+
+@keyframes lsr-stripes {
+  to { background-position: 22.6px 0; }
+}
+
+.lsr-loader .pup {
+  position: absolute;
+  right: -22px;
+  top: -24px;
+  width: 40px;
+  height: 30px;
+}
+
+.lsr-loader .pup .bob {
+  animation: lsr-bob .3s ease-in-out infinite alternate;
+}
+
+.lsr-loader .pup .leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: lsr-leg .3s ease-in-out infinite alternate;
+}
+
+.lsr-loader .pup .leg.b {
+  animation-direction: alternate-reverse;
+}
+
+.lsr-loader .pup .tail {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: lsr-leg .15s ease-in-out infinite alternate;
+}
+
+@keyframes lsr-bob {
+  to { transform: translateY(-2px); }
+}
+
+@keyframes lsr-leg {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(28deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsr-trail i { animation: none; opacity: .6; }
+  .lsr-kc:hover .lsr-head { animation: none; }
+  .lsr-loader .msg span { animation: none; }
+  .lsr-loader .msg span:first-child { opacity: 1; }
+  .lsr-loader .pup .bob,
+  .lsr-loader .pup .leg,
+  .lsr-loader .pup .tail { animation: none; }
+  .lsr-loader .fill { animation: none; width: 60%; }
 }
 
 @media (max-width: 640px) {
@@ -1096,12 +1274,4 @@ body,
   .st-key-kennel {
     padding: 2.5rem 1rem 1.1rem !important;
   }
-}
-
-/* ---------- Paw-print trail image for the busy bar ----------
-   Five paw prints (the same paw shape as app_visuals.PAW_PATH) that light up one after
-   another, as an inline SVG so no image file is needed. URL-encoded, hence unreadable;
-   to change it, edit the SVG and encode it again (%3C = <, %3E = >, %23 = #). */
-:root {
-  --paw-trail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 24'%3E%3Cstyle%3E.p%7Bfill:%23f0a27a;opacity:.15;animation:s 1.2s infinite%7D%40keyframes s%7B30%25%7Bopacity:1%7D%7D%3C/style%3E%3Cg class='p' transform='translate(0 2) scale(.7)' style='animation-delay:0.00s'%3E%3Cellipse cx='7' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/%3E%3Cellipse cx='17' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='20' cy='14' rx='2' ry='2.6'/%3E%3Cpath d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/%3E%3C/g%3E%3Cg class='p' transform='translate(22 6) scale(.7)' style='animation-delay:0.15s'%3E%3Cellipse cx='7' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/%3E%3Cellipse cx='17' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='20' cy='14' rx='2' ry='2.6'/%3E%3Cpath d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/%3E%3C/g%3E%3Cg class='p' transform='translate(44 2) scale(.7)' style='animation-delay:0.30s'%3E%3Cellipse cx='7' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/%3E%3Cellipse cx='17' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='20' cy='14' rx='2' ry='2.6'/%3E%3Cpath d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/%3E%3C/g%3E%3Cg class='p' transform='translate(66 6) scale(.7)' style='animation-delay:0.45s'%3E%3Cellipse cx='7' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/%3E%3Cellipse cx='17' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='20' cy='14' rx='2' ry='2.6'/%3E%3Cpath d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/%3E%3C/g%3E%3Cg class='p' transform='translate(88 2) scale(.7)' style='animation-delay:0.60s'%3E%3Cellipse cx='7' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='12' cy='6.2' rx='2.4' ry='3.2'/%3E%3Cellipse cx='17' cy='9' rx='2.4' ry='3.1'/%3E%3Cellipse cx='20' cy='14' rx='2' ry='2.6'/%3E%3Cpath d='M12 12c-3.6 0-6.8 4.6-6.8 7.2 0 2.1 1.9 2.9 3.4 2.4 1.3-.4 2.1-1 3.4-1s2.1.6 3.4 1c1.5.5 3.4-.3 3.4-2.4 0-2.6-3.2-7.2-6.8-7.2z'/%3E%3C/g%3E%3C/svg%3E");
 }
