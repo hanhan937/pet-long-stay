@@ -262,17 +262,39 @@ function resize() {
 }
 resize(); window.addEventListener("resize", resize);
 
+// ---- render loop: full speed only while something is happening ----
+// Rendering every frame forever kept the page's main thread busy (this iframe shares it
+// with the app), so the loop runs while the pet is active: the first few seconds, while
+// the pointer is over it, after a click, and while hearts are in the air. Otherwise it
+// naps: the last frame stays on screen and the pet wakes briefly every few seconds to
+// blink. It stops completely while scrolled out of view or in a hidden browser tab.
+const clock = new THREE.Clock();
+const ACTIVE_START = 4, ACTIVE_POINTER = 2, ACTIVE_CLICK = 3, NAP_WAKE = 0.6;
+let activeUntil = ACTIVE_START, running = false, onScreen = true, napTimer = null;
+function kick() {
+  if (running || !onScreen || document.hidden) return;
+  running = true; clock.getDelta(); requestAnimationFrame(frame);
+}
+function wake(sec) { activeUntil = Math.max(activeUntil, clock.getElapsedTime() + sec); kick(); }
+function nap() {           // between wakes, schedule the next blink
+  clearTimeout(napTimer);
+  if (reduce) return;
+  napTimer = setTimeout(() => { nextBlink = 0; wake(NAP_WAKE); }, 3000 + Math.random() * 2500);
+}
+new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) kick(); }).observe(wrap);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
+
 let px = 0, py = 0, jump = -1, joy = 0;
 wrap.addEventListener("pointermove", e => {
   const r = wrap.getBoundingClientRect();
   px = ((e.clientX - r.left) / r.width - 0.37) * 2; py = ((e.clientY - r.top) / r.height - 0.45) * 2;
+  wake(ACTIVE_POINTER);
 });
-wrap.addEventListener("pointerleave", () => { px = py = 0; });
-wrap.addEventListener("click", () => { jump = 0; joy = 1.2; burst(6); });
+wrap.addEventListener("pointerleave", () => { px = py = 0; wake(1); });
+wrap.addEventListener("click", () => { jump = 0; joy = 1.2; burst(6); wake(ACTIVE_CLICK); });
 
-const clock = new THREE.Clock();
 let nextBlink = 1.5, blinkT = -1, nextHeart = 2;
-if (mood === "happy" && !reduce) setTimeout(() => burst(5), 900);
+if (mood === "happy" && !reduce) setTimeout(() => { burst(5); wake(2); }, 900);
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   const wagSpeed = { happy: 14, idle: 8, calm: 6, sad: 2.5 }[mood] ?? 6;
@@ -304,9 +326,11 @@ function frame() {
   }
   renderer.render(scene, camera);
   if (!wrap.classList.contains("ready")) wrap.classList.add("ready");
-  requestAnimationFrame(frame);
+  const busy = !reduce && (t < activeUntil || jump >= 0 || joy > 0 || blinkT >= 0 || hearts.length);
+  if (busy && onScreen && !document.hidden) requestAnimationFrame(frame);
+  else { running = false; nap(); }
 }
-frame();
+running = true; frame();
 </script>
 </body>
 </html>
