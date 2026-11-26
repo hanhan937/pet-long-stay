@@ -6,7 +6,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; background: transparent; overflow: hidden; font-family: 'Nunito', system-ui, sans-serif; }
+  /* opaque (the card's white): the last picture behind this frame must not show through */
+  html, body { margin: 0; background: #fff; overflow: hidden; font-family: 'Nunito', system-ui, sans-serif; }
   #wrap { position: relative; width: 100%; height: __HEIGHT__px; cursor: pointer; }
   canvas { display: block; opacity: 0; transition: opacity .4s; }
   #wrap.ready canvas { opacity: 1; }
@@ -31,13 +32,33 @@
   #flat svg { width: 100%; height: 100%; }
   #bubble::after { content: ""; position: absolute; left: -9px; bottom: 14px; width: 14px; height: 14px;
     background: #fff; border-left: 2px solid #2d2a45; border-bottom: 2px solid #2d2a45; transform: rotate(45deg); }
+  /* last picture of the pet, shown while a reloaded copy builds (see the scripts) */
+  #ghost { position: absolute; left: 0; top: 0; width: 100%; height: __HEIGHT__px; z-index: 2;
+    pointer-events: none; transition: opacity .35s ease; }
+  #wrap.ghosted::before { opacity: 0; animation: none; }
+  #bubble, #tag { z-index: 3; }
+  #bubble.same { animation: none; }
   @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
   @media (max-width: 420px) { #bubble { left: 54%; max-width: 44%; font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { #bubble { animation: none; } }
 </style>
 </head>
 <body>
-<div id="wrap" role="img" aria-label="A cartoon pet matching the kennel card"><div id="bubble"></div><div id="tag"></div></div>
+<div id="wrap" role="img" aria-label="A cartoon pet matching the kennel card"><img id="ghost" alt="" hidden><div id="bubble"></div><div id="tag"></div></div>
+<script>
+// Streamlit reloads this page whenever its data changes (a score, the age group, the
+// colour ...). Until the new pet has drawn its first frame, show the picture the last
+// copy saved (snapshot() below), so it does not vanish and reappear.
+(function () {
+  try {
+    var s = JSON.parse(sessionStorage.getItem("lsr-snap-buddy") || "null");
+    var wrap = document.getElementById("wrap"), g = document.getElementById("ghost");
+    if (!s || Math.abs(s.w - wrap.clientWidth) > 2) return;
+    g.src = s.img; g.hidden = false; wrap.classList.add("ghosted");
+    window.__lsrBubble = s.bubble;
+  } catch (e) {}
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -49,11 +70,20 @@ const P = __PAYLOAD__;
 const H = __HEIGHT__;
 const wrap = document.getElementById("wrap");
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-document.getElementById("bubble").innerHTML = `<b>${P.name}</b>${P.line}`;
+const bubbleEl = document.getElementById("bubble");
+bubbleEl.innerHTML = `<b>${P.name}</b>${P.line}`;
+if (window.__lsrBubble === bubbleEl.innerHTML) bubbleEl.classList.add("same");  // no re-pop
+const ghost = document.getElementById("ghost");
+function dropGhost() {
+  if (ghost.hidden) return;
+  wrap.classList.remove("ghosted"); ghost.style.opacity = 0;
+  setTimeout(() => { ghost.hidden = true; ghost.removeAttribute("src"); }, 400);
+}
 document.getElementById("tag").textContent = P.tag || "";
 
 // Needs WebGL and three.js from the jsDelivr CDN; without them, show the flat drawing.
 function flat() {
+  ghost.hidden = true; wrap.classList.remove("ghosted");
   const d = document.createElement("div"); d.id = "flat"; d.innerHTML = P.fallback || "";
   wrap.appendChild(d); wrap.classList.add("ready");
   throw new Error("buddy: 3D not available");
@@ -276,6 +306,17 @@ function kick() {
   running = true; clock.getDelta(); requestAnimationFrame(frame);
 }
 function wake(sec) { activeUntil = Math.max(activeUntil, clock.getElapsedTime() + sec); kick(); }
+// Save the pet as it is now for the next reload; called right after a render.
+function snapshot() {
+  try {
+    const img = renderer.domElement.toDataURL("image/webp", 0.85);
+    sessionStorage.setItem("lsr-snap-buddy", JSON.stringify({ w: wrap.clientWidth, img,
+      bubble: bubbleEl.innerHTML }));
+    // Also behind this frame in the app page (theme.css), for the moment between the old
+    // frame going away and the new one drawing anything.
+    try { parent.document.documentElement.style.setProperty("--lsr-buddy-snap", `url("${img}")`); } catch (e) {}
+  } catch (e) {}
+}
 function nap() {           // between wakes, schedule the next blink
   clearTimeout(napTimer);
   if (reduce) return;
@@ -326,9 +367,10 @@ function frame() {
   }
   renderer.render(scene, camera);
   if (!wrap.classList.contains("ready")) wrap.classList.add("ready");
+  dropGhost();                        // the new pet is up: fade the old picture out
   const busy = !reduce && (t < activeUntil || jump >= 0 || joy > 0 || blinkT >= 0 || hearts.length);
   if (busy && onScreen && !document.hidden) requestAnimationFrame(frame);
-  else { running = false; nap(); }
+  else { running = false; snapshot(); nap(); }
 }
 running = true; frame();
 </script>

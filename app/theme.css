@@ -1176,6 +1176,16 @@ h1, h2, h3 {
   animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .25s both;
 }
 
+/* While Streamlit swaps in a reloaded 3D frame, the new page is blank for a moment;
+   the frame's last picture (set by herd.html / buddy.html) shows through meanwhile. */
+.st-key-field iframe {
+  background: var(--lsr-herd-snap, none) no-repeat 0 0 / 100% calc(100% - 40px);
+}
+
+.st-key-kennel iframe {
+  background: var(--lsr-buddy-snap, none) no-repeat 0 0 / 100% calc(100% - 40px);
+}
+
 .element-container:has(.lsr-loader),
 [data-testid="stElementContainer"]:has(.lsr-loader) {
   opacity: 1 !important;
