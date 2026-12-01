@@ -267,8 +267,6 @@ def predict_page():
         # placeholder is cleared at the start of every run, which took the 3D pet out of
         # the page (the card shrank by its height) and rebuilt it on every click.
         buddy_slot = st.container()
-        show_html('<div class="lsr-card-title">Kennel card</div>'
-                  '<div class="lsr-card-sub">What staff know at intake</div>')
         # Empty by default: a pre-filled name would end up on every result ("Biscuit
         # needs extra help now") when nobody types one. Without a name the texts say
         # "this dog" / "this cat".
@@ -336,8 +334,8 @@ def predict_page():
              and shown == inputs else None)
     with buddy_slot:
         component("buddy.html", buddy_payload(
-            animal_type, days, color, meta["age"]["group_bins_days"], level,
-            name or ("Kitty" if animal_type == "Cat" else "Buddy")), height=200)
+            animal_type, days, color, meta["age"]["group_bins_days"], level), height=200, pad=0)
+        show_html('<div class="lsr-card-title">Kennel card</div>')
 
     who = html.escape(name) or f"this {animal_type.lower()}"
     with right:

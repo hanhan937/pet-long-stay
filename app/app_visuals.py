@@ -53,10 +53,11 @@ def _template(name):   # small files; read each time so edits show up
     return (COMPONENTS / name).read_text(encoding="utf-8")
 
 
-def component(name, payload, height):
+def component(name, payload, height, pad=40):
+    """pad: extra frame height below the drawing (legends, tooltips); 0 when not needed."""
     page = (_template(name).replace("__PAYLOAD__", json.dumps(payload))
             .replace("__HEIGHT__", str(int(height))))
-    components.html(page, height=height + 40, scrolling=False)
+    components.html(page, height=height + pad, scrolling=False)
 
 
 @st.cache_data(show_spinner=False)
@@ -254,16 +255,6 @@ def _is_baby(stage):
 # The 3D buddy (app/components/buddy.html): its look comes from the same colour parsing
 # as the drawings, its mood from the risk level. The drawing is sent along as a fallback
 # for browsers without WebGL or without access to the three.js CDN.
-BUDDY_LINES = {
-    "idle": "Fill in my card and press the button to see how my odds look.",
-    # "leave", not "find a home": of the stays up to 30 days, 41.6% ended in adoption,
-    # 33.5% in a transfer and 19.5% in a return to the owner.
-    "happy": "Most animals like me leave the shelter within a month.",
-    "calm": "I might need a little extra attention.",
-    "sad": "I could use a foster home or a spotlight this week.",
-}
-
-
 def _buddy_coat(color):
     main, patch, pattern, point = _fur(color)
     if pattern == "point":
@@ -274,14 +265,135 @@ def _buddy_coat(color):
     return {"base": main, "patch": patch, "pattern": pattern or ("patched" if patch else "solid")}
 
 
-def buddy_payload(animal_type, age_days, color, age_bins, level, name):
+def pet_svg(animal_type, baby, color, mood="idle"):
+    """The flat drawing with a mood, the same four as the 3D pet: idle, calm (Medium),
+    happy (Low), sad (High). Used where the 3D pet cannot run (no WebGL, no internet for
+    three.js). Animation classes (head tilt / hop / slump, sign, hearts) are styled in
+    app/components/buddy.html."""
+    P = PAINT
+    main, patch, pattern, point = _fur(color)
+    dark = _darken(main)
+    light = patch or (P["muzzle_on_white"] if main == FUR["white"] else P["muzzle"])
+    eye_r, eye_y, eye_dx = (6.2, 66, 15) if baby else (4.6, 62, 16)
+    ink = P["ink"]
+    ring_needed = _is_dark(main) or (point and _is_dark(point))
+
+    def eye(cx):
+        if mood == "happy":                       # closed, smiling eyes  ^ ^
+            return (f'<path d="M{cx - eye_r - 1} {eye_y + 1} q{eye_r + 1} {-eye_r * 1.7} {2 * eye_r + 2} 0" '
+                    f'stroke="{P["eye_ring"] if ring_needed else ink}" stroke-width="{3.2 if ring_needed else 2.6}" '
+                    f'fill="none" stroke-linecap="round"/>')
+        r = eye_r * (0.9 if mood == "sad" else 1)
+        dy = 1.2 if mood == "sad" else 0           # worried: looking a little down
+        ring = (f'<circle cx="{cx}" cy="{eye_y}" r="{eye_r + 1.8}" fill="{P["eye_ring"]}"/>' if ring_needed else "")
+        return (f'<g class="eye">{ring}<circle cx="{cx}" cy="{eye_y + dy}" r="{r}" fill="{ink}"/>'
+                f'<circle cx="{cx + r * .35:.1f}" cy="{eye_y + dy - r * .4:.1f}" r="{r * .38:.1f}" fill="#fff"/></g>')
+
+    def brows():
+        y = eye_y - eye_r - 5
+        col = P["eye_ring"] if ring_needed else ink
+        if mood == "sad":       # inner ends up: worried
+            d = f"M{60 - eye_dx - 6} {y + 1} L{60 - eye_dx + 5} {y - 3} M{60 + eye_dx - 5} {y - 3} L{60 + eye_dx + 6} {y + 1}"
+        elif mood == "calm":    # one brow up: "hmm?"
+            d = f"M{60 - eye_dx - 6} {y} L{60 - eye_dx + 5} {y} M{60 + eye_dx - 5} {y - 4} L{60 + eye_dx + 6} {y - 6}"
+        else:
+            return ""
+        return f'<path d="{d}" stroke="{col}" stroke-width="2.4" stroke-linecap="round" fill="none"/>'
+
+    blush_op = {"happy": .85, "sad": .3}.get(mood, .55)
+    cheeks = "".join(f'<ellipse cx="{x}" cy="{eye_y + 13}" rx="6" ry="3.5" fill="{P["blush"]}" '
+                     f'opacity="{blush_op}"/>' for x in (33, 87))
+
+    def mouth(y0):
+        if mood == "happy":     # open, with tongue
+            return (f'<path d="M51 {y0} q9 12 18 0 z" fill="{ink}"/>'
+                    f'<path d="M55 {y0 + 4.5} q5 6 10 0 q-5 -2.5 -10 0z" fill="{P["nose"]}"/>')
+        if mood == "sad":
+            return (f'<path d="M53 {y0 + 4} q7 -6 14 0" stroke="{ink}" stroke-width="1.8" fill="none" '
+                    'stroke-linecap="round"/>')
+        if mood == "calm":
+            return (f'<path d="M55 {y0 + 1.5} q5 1.5 10 -1" stroke="{ink}" stroke-width="1.8" fill="none" '
+                    'stroke-linecap="round"/>')
+        return (f'<path d="M60 {y0} q-4 4.5 -8 2 M60 {y0} q4 4.5 8 2" stroke="{ink}" stroke-width="1.7" '
+                'fill="none" stroke-linecap="round"/>')
+
+    s = []
+    if animal_type == "Cat":
+        ear, rx, ry = (16, 40, 36) if baby else (22, 38, 32)
+        ear_fill = point or main
+        tilt = {"sad": 14, "happy": -4}.get(mood, 0)      # ears flatten when worried
+        s.append(f'<g transform="rotate({-tilt} 38 46)"><path d="M26 52 L30 {52 - ear - 10} L50 40 Z" fill="{ear_fill}"/>'
+                 f'<path d="M31 48 L33 {52 - ear - 2} L45 42 Z" fill="{P["inner_ear"]}"/></g>'
+                 f'<g transform="rotate({tilt} 82 46)"><path d="M94 52 L90 {52 - ear - 10} L70 40 Z" fill="{ear_fill}"/>'
+                 f'<path d="M89 48 L87 {52 - ear - 2} L75 42 Z" fill="{P["inner_ear"]}"/></g>'
+                 f'<ellipse cx="60" cy="68" rx="{rx}" ry="{ry}" fill="{main}"/>')
+        if pattern == "tabby":
+            s.append(f'<path d="M48 40 q2 8 0 14 M60 37 v15 M72 40 q-2 8 0 14 M24 64 h10 M86 64 h10 '
+                     f'M25 72 h9 M86 72 h9" stroke="{dark}" stroke-width="3" fill="none" stroke-linecap="round"/>')
+        elif pattern == "patches":
+            s.append(f'<path d="M30 52 q10 -14 26 -12 q-4 14 -22 22 z" fill="{P["patch_orange"]}"/>'
+                     f'<path d="M70 42 q16 0 20 16 q-14 0 -20 -16z" fill="{P["patch_black"]}"/>')
+        if point:
+            s.append(f'<ellipse cx="60" cy="{eye_y + 12}" rx="17" ry="13" fill="{point}" opacity=".85"/>')
+        if patch:
+            s.append(f'<ellipse cx="60" cy="82" rx="18" ry="13" fill="{light}"/>')
+        whisker = P["whisker_on_dark"] if _is_dark(main) else P["whisker"]
+        s.append(eye(60 - eye_dx) + eye(60 + eye_dx) + brows() + cheeks +
+                 f'<path d="M57 {eye_y + 9} h6 l-3 3.5 z" fill="{P["nose"]}"/>' + mouth(eye_y + 12.5) +
+                 f'<path d="M28 {eye_y + 8} l-16 -3 M28 {eye_y + 12} l-16 2 M92 {eye_y + 8} l16 -3 '
+                 f'M92 {eye_y + 12} l16 2" stroke="{whisker}" stroke-width="1.3" stroke-linecap="round"/>')
+    else:
+        rx, ry = (38, 35) if baby else (35, 34)
+        ear_y, ear_ry = (66, 20) if baby else (60, 24)
+        rot = {"sad": 34, "happy": 6}.get(mood, 16)       # ears droop when worried, perk when happy
+        drop = 6 if mood == "sad" else 0
+        s.append(f'<ellipse cx="22" cy="{ear_y + drop}" rx="11" ry="{ear_ry}" fill="{dark}" transform="rotate({rot} 22 {ear_y})"/>'
+                 f'<ellipse cx="98" cy="{ear_y + drop}" rx="11" ry="{ear_ry}" fill="{dark}" transform="rotate({-rot} 98 {ear_y})"/>'
+                 f'<ellipse cx="60" cy="66" rx="{rx}" ry="{ry}" fill="{main}"/>')
+        if pattern == "patches":
+            s.append(f'<path d="M30 50 q6 -18 26 -18 q-2 16 -20 26 z" fill="{P["patch_black"]}"/>'
+                     f'<ellipse cx="80" cy="74" rx="8" ry="6" fill="{P["patch_brown"]}"/>')
+        if patch:
+            s.append(f'<path d="M60 40 q-8 14 -18 40 q18 18 36 0 q-10 -26 -18 -40z" fill="{light}"/>')
+        s.append(f'<ellipse cx="60" cy="{eye_y + 17}" rx="17" ry="12" fill="{light}"/>' + eye(60 - eye_dx)
+                 + eye(60 + eye_dx) + brows() + cheeks +
+                 f'<ellipse cx="60" cy="{eye_y + 11}" rx="6" ry="4.2" fill="{ink}"/>'
+                 f'<ellipse cx="58" cy="{eye_y + 9.6}" rx="1.8" ry="1" fill="#fff" opacity=".6"/>'
+                 f'<path d="M60 {eye_y + 15} v3" stroke="{ink}" stroke-width="1.7" stroke-linecap="round"/>'
+                 + mouth(eye_y + 18))
+    s.append(f'<path d="M30 96 q30 12 60 0" stroke="{P["collar"]}" stroke-width="6" fill="none" '
+             f'stroke-linecap="round"/><circle cx="60" cy="104" r="4.5" fill="{P["bell"]}" '
+             f'stroke="{P["bell_edge"]}" stroke-width="1.2"/>')
+    extra = ""
+    if mood == "calm":
+        extra = ('<g class="sign"><circle cx="16" cy="24" r="11" fill="#5b6ee1" stroke="#2d2a45" stroke-width="2"/>'
+                 '<text x="16" y="29.5" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" '
+                 'font-family="Fredoka, Nunito, sans-serif">?</text></g>')
+    elif mood == "sad":
+        extra = ('<path class="sign" d="M101 30 q-7 10 -7 14 a7 7 0 0 0 14 0 q0 -4 -7 -14z" fill="#8fd0f5" '
+                 'stroke="#2d2a45" stroke-width="1.8"/>')
+    elif mood == "happy":
+        extra = "".join(f'<text class="heart h{i}" x="{x}" y="{y}" text-anchor="middle" font-size="{fs}" '
+                        f'fill="#f08f8f">&#9829;</text>'
+                        for i, (x, y, fs) in enumerate([(24, 40, 14), (96, 34, 16), (60, 22, 12)]))
+    head_cls = {"calm": "tilt", "happy": "hop", "sad": "slump"}.get(mood, "")
+    return (f'<svg class="pet {mood}" viewBox="0 0 120 120" aria-hidden="true">'
+            f'<g class="head {head_cls}">{"".join(s)}</g>{extra}</svg>')
+
+
+MOOD_OF_LEVEL = {"Low": "happy", "Medium": "calm", "High": "sad"}   # None: not scored -> idle
+
+
+def buddy_payload(animal_type, age_days, color, age_bins, level):
+    """Data for app/components/buddy.html. The name and the speech bubble are not part of
+    it, so typing a name does not reload the 3D frame."""
     species = animal_type if animal_type in AVATAR_BG else "Dog"
     stage = life_stage(species, age_days, age_bins)
-    mood = {"Low": "happy", "Medium": "calm", "High": "sad"}.get(level, "idle")
+    mood = MOOD_OF_LEVEL.get(level, "idle")
     return {"species": species, "coat": _buddy_coat(color), "mood": mood,
             "stage": "baby" if _is_baby(stage) else ("senior" if stage and stage.startswith("Senior") else "adult"),
-            "tag": stage or "", "name": html.escape(name), "line": BUDDY_LINES[mood],
-            "fallback": avatar_svg(species, _is_baby(stage), color)}
+            "tag": stage or "",
+            "fallback": pet_svg(species, _is_baby(stage), color, mood), "fallback_bg": AVATAR_BG[species]}
 
 
 # ----------------------------------------------------------------------

@@ -1185,7 +1185,7 @@ h1, h2, h3 {
 }
 
 .st-key-kennel iframe {
-  background: var(--lsr-buddy-snap, none) no-repeat 0 0 / 100% calc(100% - 40px);
+  background: var(--lsr-buddy-snap, none) no-repeat 0 0 / 100% 100%;
 }
 
 .element-container:has(.lsr-loader),
