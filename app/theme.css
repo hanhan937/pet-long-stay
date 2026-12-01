@@ -171,6 +171,19 @@ body,
   margin: 0 0 0.4rem;
 }
 
+/* The 3D field's "where this animal lands" line: always exactly one line, so the field
+   stays in place when a score comes in (full text in the tooltip). */
+.lsr-field-focus {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  margin: 0 0 0.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Panels from the original layout (Explore, Weekly list) */
 [class*="st-key-panel_"] {
   background: var(--card);
@@ -482,14 +495,16 @@ body,
   opacity: .6;
 }
 
+/* Text on the level colours is dark ink, not white: on mint / honey / coral white text
+   is only 2.1-3.2:1, ink is 4.4-6.7:1. */
 .lsr-dial .chip.on {
-  color: #fff;
+  color: var(--ink);
   background: var(--c);
   box-shadow: 0 6px 14px -8px var(--c);
 }
 
 .lsr-dial .chip.on i {
-  background: #fff;
+  background: var(--ink);
   opacity: 1;
 }
 
@@ -847,7 +862,7 @@ body,
   height: 32px;
   border-radius: 50%;
   background: var(--c);
-  color: #fff;
+  color: var(--ink);
   font-weight: 800;
   font-size: 14px;
   display: grid;
@@ -905,12 +920,24 @@ body,
   min-height: 1.4em;
 }
 
+/* Level line: ink text with a dot in the level colour (honey text on white is 2:1). */
 .lsr-kc .lvl {
   text-align: center;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--c);
+  color: var(--ink);
   margin-top: 2px;
+}
+
+.lsr-kc .lvl::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 1px;
 }
 
 .lsr-kc .risk {
@@ -1144,9 +1171,21 @@ h1, h2, h3 {
   font-family: var(--font);
 }
 
+/* Shown only when a run takes a while (cold start, first chart): the .8 s delay keeps it
+   hidden for quick runs like a score or an age change, which end before it appears. */
 .stApp:has([data-testid="stStatusWidgetRunningIcon"]) .lsr-loader {
   display: block;
-  animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .25s both;
+  animation: lsr-load-in .35s cubic-bezier(.3, 1.5, .5, 1) .8s both;
+}
+
+/* While Streamlit swaps in a reloaded 3D frame, the new page is blank for a moment;
+   the frame's last picture (set by herd.html / buddy.html) shows through meanwhile. */
+.st-key-field iframe {
+  background: var(--lsr-herd-snap, none) no-repeat 0 0 / 100% calc(100% - 40px);
+}
+
+.st-key-kennel iframe {
+  background: var(--lsr-buddy-snap, none) no-repeat 0 0 / 100% 100%;
 }
 
 .element-container:has(.lsr-loader),

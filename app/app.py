@@ -263,12 +263,16 @@ def predict_page():
     left, right = st.columns([1, 2.15], gap="large")
 
     with left, st.container(key="kennel"):
-        buddy_slot = st.empty()           # filled below, once the inputs are known
-        show_html('<div class="lsr-card-title">Kennel card</div>'
-                  '<div class="lsr-card-sub">What staff know at intake</div>')
-        st.session_state.setdefault("in_name", "Biscuit")
+        # Filled below, once the inputs are known. A container, not st.empty(): an empty
+        # placeholder is cleared at the start of every run, which took the 3D pet out of
+        # the page (the card shrank by its height) and rebuilt it on every click.
+        buddy_slot = st.container()
+        # Empty by default: a pre-filled name would end up on every result ("Biscuit
+        # needs extra help now") when nobody types one. Without a name the texts say
+        # "this dog" / "this cat".
+        st.session_state.setdefault("in_name", "")
         name = st.text_input("Name (optional, not used by the model)", key="in_name",
-                             max_chars=24).strip()
+                             max_chars=24, placeholder="e.g. Biscuit").strip()
         animal_type = st.selectbox("Animal type", dd["Animal Type"], key="in_type")
         c1, c2 = st.columns([1, 1])
         st.session_state.setdefault("in_unit", "years")
@@ -300,6 +304,10 @@ def predict_page():
                         for k, label in CROWDING_FIELDS.items()}
         clicked = st.button("Check the odds", type="primary", width="stretch",
                             icon=":material/pets:")
+        # "The card changed" note goes here, under the button. At the top of the result
+        # column it shifted every element below it, and Streamlit then rebuilt them all
+        # (the 3D field reloaded and the column jumped).
+        changed_slot = st.container()
 
     days = age_in_days(age_value, age_unit, meta["age"]["unit_days"])
     inputs = {
@@ -314,8 +322,8 @@ def predict_page():
 
     with right:
         if shown is not None and shown != inputs:
-            st.caption(":material/edit: The kennel card changed. Press **Check the odds** "
-                       "again to update.")
+            changed_slot.caption(":material/edit: The kennel card changed. Press **Check the "
+                                 "odds** again to update the result.")
         result = factors = None
         stats = text = depth = None
         if shown is not None:
@@ -326,8 +334,8 @@ def predict_page():
              and shown == inputs else None)
     with buddy_slot:
         component("buddy.html", buddy_payload(
-            animal_type, days, color, meta["age"]["group_bins_days"], level,
-            name or ("Kitty" if animal_type == "Cat" else "Buddy")), height=200)
+            animal_type, days, color, meta["age"]["group_bins_days"], level), height=200, pad=0)
+        show_html('<div class="lsr-card-title">Kennel card</div>')
 
     who = html.escape(name) or f"this {animal_type.lower()}"
     with right:
@@ -335,16 +343,23 @@ def predict_page():
         if herd_ready():
             with st.container(key="field"):
                 n = herd_info()["n"]
+                # The header keeps the same height before and after a score, so the field
+                # does not jump down when "Check the odds" is pressed: the explanation is
+                # the same text in both states, and what changes is one line of its own
+                # (cut with "..." if too long; the full group is in "Similar past animals").
                 how = ("Every paw print is one past animal, placed by its score. One ridge per "
                        f"age group; in each column the blue base stayed over {days_limit} days, "
-                       "the mint top left sooner.")
+                       "the mint top left sooner. Hover for numbers, drag to turn.")
                 if result is not None and not result["error"]:
-                    sub = f"The coral beam is {who}. Darker prints are past {text}. {how}"
                     title = f"Where {who} lands among {n:,} past arrivals"
+                    focus = (f"The coral beam is {name or 'this ' + animal_type.lower()}; "
+                             f"darker prints are past {text}.")
                 else:
-                    sub = f"{how} Hover for numbers, drag to turn."
                     title = f"{n:,} past arrivals, one paw print each"
-                panel_title(title, sub)
+                    focus = "Check the odds to see where this animal lands among them."
+                panel_title(title, how)
+                focus = html.escape(focus)
+                show_html(f'<p class="lsr-field-focus" title="{focus}">{focus}</p>')
                 component("herd.html", herd_payload(shown, result, depth), height=300)
                 st.caption("Past animals are scored by a model that never saw them (3-fold "
                            "cross-validation grouped by animal).")

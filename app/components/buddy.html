@@ -6,7 +6,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; background: transparent; overflow: hidden; font-family: 'Nunito', system-ui, sans-serif; }
+  /* opaque (the card's white): the last picture behind this frame must not show through */
+  html, body { margin: 0; background: #fff; overflow: hidden; font-family: 'Nunito', system-ui, sans-serif; }
   #wrap { position: relative; width: 100%; height: __HEIGHT__px; cursor: pointer; }
   canvas { display: block; opacity: 0; transition: opacity .4s; }
   #wrap.ready canvas { opacity: 1; }
@@ -16,28 +17,56 @@
     animation: hop .5s ease-in-out infinite alternate; transition: opacity .3s; }
   #wrap.ready::before { opacity: 0; animation: none; }
   @keyframes hop { from { transform: translateY(6px) rotate(-8deg); } to { transform: translateY(-8px) rotate(8deg); } }
-  #bubble { position: absolute; left: 58%; top: 14px; max-width: 40%; background: #fff; color: #2d2a45;
-    border: 2px solid #2d2a45; border-radius: 18px; padding: 8px 12px; font-size: 14px; line-height: 1.3;
-    font-weight: 700; box-shadow: 0 4px 0 #2d2a45; transform-origin: 0 100%;
-    animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) .5s both; }
-  #bubble b { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 17px; display: block; }
   /* life stage pill under the pet (Puppy, Kitten, Senior dog ...) */
-  #tag { position: absolute; left: 37%; bottom: 8px; transform: translateX(-50%); background: #5b6ee1; color: #fff;
+  #tag { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); background: #5b6ee1; color: #fff;
     font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 13px; padding: 2px 12px; border-radius: 999px;
     border: 2px solid #2d2a45; white-space: nowrap; }
   #tag:empty { display: none; }
-  /* no WebGL / no CDN: the flat drawing instead */
-  #flat { position: absolute; left: 37%; top: 50%; width: 150px; height: 150px; transform: translate(-50%, -54%); }
-  #flat svg { width: 100%; height: 100%; }
-  #bubble::after { content: ""; position: absolute; left: -9px; bottom: 14px; width: 14px; height: 14px;
-    background: #fff; border-left: 2px solid #2d2a45; border-bottom: 2px solid #2d2a45; transform: rotate(45deg); }
-  @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
-  @media (max-width: 420px) { #bubble { left: 54%; max-width: 44%; font-size: 13px; } }
-  @media (prefers-reduced-motion: reduce) { #bubble { animation: none; } }
+  /* no WebGL / no CDN (e.g. offline): the flat drawing, with the same moods (app_visuals.pet_svg) */
+  #flat { position: absolute; left: 50%; top: 4px; width: 158px; height: 158px; margin-left: -79px;
+    border-radius: 50%; display: grid; place-items: center; }
+  #flat .pet { width: 140px; height: 140px; overflow: visible; }
+  .pet .head { transform-box: view-box; transform-origin: 60px 104px; }
+  .pet .head.tilt { animation: f-tilt .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .pet .head.hop { animation: f-hop .7s cubic-bezier(.3, 1.4, .5, 1) .1s both; }
+  .pet .head.slump { animation: f-slump .8s ease both; }
+  @keyframes f-tilt { from { transform: rotate(0); } to { transform: rotate(-9deg); } }
+  @keyframes f-hop { 0% { transform: none; } 35% { transform: translateY(-12px) scale(1.02); }
+    70% { transform: scale(1.03, .97); } 100% { transform: none; } }
+  @keyframes f-slump { from { transform: none; } to { transform: translateY(4px) rotate(2deg); } }
+  .pet .sign { transform-box: fill-box; transform-origin: center;
+    animation: f-pop .45s cubic-bezier(.3, 1.7, .5, 1) .5s both, f-bob 2.4s ease-in-out 1s infinite; }
+  @keyframes f-pop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes f-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  /* hearts rise a little and fade out well inside the picture */
+  .pet .heart { opacity: 0; transform-box: fill-box; animation: f-float 1.8s ease-out infinite; }
+  .pet .heart.h1 { animation-delay: .6s; } .pet .heart.h2 { animation-delay: 1.2s; }
+  @keyframes f-float { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 25% { opacity: 1; }
+    70% { opacity: .9; } 100% { opacity: 0; transform: translateY(-16px) scale(1.05); } }
+  /* last picture of the pet, shown while a reloaded copy builds (see the scripts) */
+  #ghost { position: absolute; left: 0; top: 0; width: 100%; height: __HEIGHT__px; z-index: 2;
+    pointer-events: none; transition: opacity .35s ease; }
+  #wrap.ghosted::before { opacity: 0; animation: none; }
+  #tag { z-index: 3; }
+  @media (prefers-reduced-motion: reduce) { .pet .head, .pet .sign, .pet .heart { animation: none; }
+    .pet .heart { opacity: .8; } }
 </style>
 </head>
 <body>
-<div id="wrap" role="img" aria-label="A cartoon pet matching the kennel card"><div id="bubble"></div><div id="tag"></div></div>
+<div id="wrap" role="img" aria-label="A cartoon pet matching the kennel card"><img id="ghost" alt="" hidden><div id="tag"></div></div>
+<script>
+// Streamlit reloads this page whenever its data changes (a score, the age group, the
+// colour ...). Until the new pet has drawn its first frame, show the picture the last
+// copy saved (snapshot() below), so it does not vanish and reappear.
+(function () {
+  try {
+    var s = JSON.parse(sessionStorage.getItem("lsr-snap-buddy") || "null");
+    var wrap = document.getElementById("wrap"), g = document.getElementById("ghost");
+    if (!s || Math.abs(s.w - wrap.clientWidth) > 2) return;
+    g.src = s.img; g.hidden = false; wrap.classList.add("ghosted");
+  } catch (e) {}
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -49,12 +78,19 @@ const P = __PAYLOAD__;
 const H = __HEIGHT__;
 const wrap = document.getElementById("wrap");
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-document.getElementById("bubble").innerHTML = `<b>${P.name}</b>${P.line}`;
+const ghost = document.getElementById("ghost");
+function dropGhost() {
+  if (ghost.hidden) return;
+  wrap.classList.remove("ghosted"); ghost.style.opacity = 0;
+  setTimeout(() => { ghost.hidden = true; ghost.removeAttribute("src"); }, 400);
+}
 document.getElementById("tag").textContent = P.tag || "";
 
 // Needs WebGL and three.js from the jsDelivr CDN; without them, show the flat drawing.
 function flat() {
+  ghost.hidden = true; wrap.classList.remove("ghosted");
   const d = document.createElement("div"); d.id = "flat"; d.innerHTML = P.fallback || "";
+  d.style.background = P.fallback_bg || "transparent";
   wrap.appendChild(d); wrap.classList.add("ready");
   throw new Error("buddy: 3D not available");
 }
@@ -77,11 +113,11 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d2f0, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(3, 5, 6); scene.add(sun);
 
 // Toon shading in three steps, plus a dark "inverted hull" outline on every part.
-const steps = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 200, 200, 200, 255, 255, 255, 255, 255]), 3, 1);
+const steps = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255, 218, 218, 218, 255, 255, 255, 255, 255]), 3, 1);
 steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
 const INK = 0x2d2a45;
 const lineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-function part(geo, color, { line = 0.045, flat = false } = {}) {
+function part(geo, color, { line = 0.03, flat = false } = {}) {
   const m = new THREE.Mesh(geo, flat ? new THREE.MeshBasicMaterial({ color })
                                      : new THREE.MeshToonMaterial({ color, gradientMap: steps }));
   if (line) {
@@ -111,7 +147,7 @@ const earCol = point ? patch : (coat.pattern === "tricolor" ? new THREE.Color("#
 const pet = new THREE.Group(); scene.add(pet);
 // ---- body ----
 const bodyG = new THREE.Group(); pet.add(bodyG);
-const bodyScale = baby ? 0.82 : 1;
+const bodyScale = baby ? 0.78 : 0.9;
 bodyG.scale.setScalar(bodyScale);
 bodyG.add(sc(at(part(S(0.85), base), 0, -1.3, -0.1), 1.05, 0.92, 0.9));
 bodyG.add(sc(at(part(S(0.5), patch && coat.pattern !== "solid" && !point ? patch : light, { line: 0 }), 0, -1.25, 0.45), 1, 1.1, 0.6));
@@ -138,12 +174,13 @@ pet.add(at(part(dog ? new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20) : S(0.12)
 // ---- head ----
 const neck = at(new THREE.Group(), 0, -0.55, 0); pet.add(neck);
 const head = at(new THREE.Group(), 0, 0.6, 0); neck.add(head);
-head.scale.setScalar(baby ? 1.1 : 1);
+head.scale.setScalar(baby ? 1.2 : 1.1);
 head.add(sc(part(S(1), point ? light : base), dog ? 1.02 : 1.08, 0.94, 0.94));
 const muzzleCol = senior ? new THREE.Color("#dcdbe4") : (point ? patch : light);
 if (dog) {
   head.add(sc(at(part(S(0.45), muzzleCol), 0, -0.32, 0.74), 1.2, 0.8, 0.9));
   head.add(sc(at(part(S(0.13), INK, { line: 0 }), 0, -0.16, 1.15), 1.35, 0.95, 0.9));
+  head.add(at(new THREE.Mesh(S(0.04, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })), -0.05, -0.1, 1.27));
 } else {
   for (const s of [-1, 1]) head.add(at(part(S(0.22), muzzleCol, { line: 0.03 }), s * 0.15, -0.3, 0.83));
   head.add(sc(at(part(S(0.075), 0xf49ab0, { line: 0.02 }), 0, -0.17, 0.94), 1.3, 0.9, 1));
@@ -170,34 +207,58 @@ if (coat.pattern === "tabby" || coat.pattern === "brindle") {
   }
 }
 // eyes (blink by scaling the group), brows, mouth, cheeks
-const eyeR = baby ? 0.17 : 0.13;
+const eyeR = baby ? 0.21 : 0.17;
 const eyes = new THREE.Group(); head.add(eyes);
 for (const s of [-1, 1]) {
   // a white rim behind each eye so they read on dark coats too
   eyes.add(sc(at(new THREE.Mesh(S(eyeR * 1.38, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })),
     s * 0.37, 0.08, 0.8), 1, 1.12, 0.5));
   const e = sc(at(part(S(eyeR), INK, { line: 0 }), s * 0.37, 0.08, 0.86), 1, 1.12, 0.6);
-  e.add(at(new THREE.Mesh(S(eyeR * 0.34, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })),
-    eyeR * 0.35, eyeR * 0.4, eyeR * 0.8));
+  e.add(at(new THREE.Mesh(S(eyeR * 0.42, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })),
+    eyeR * 0.32, eyeR * 0.38, eyeR * 0.8));
+  e.add(at(new THREE.Mesh(S(eyeR * 0.18, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })),
+    -eyeR * 0.38, -eyeR * 0.4, eyeR * 0.85));                 // second, smaller highlight
   eyes.add(e);
 }
 const brows = [-1, 1].map(s => {
-  const b = part(new THREE.CapsuleGeometry(0.035, 0.18, 4, 8), INK, { line: 0 });
+  const b = part(new THREE.CapsuleGeometry(0.027, 0.16, 4, 8), INK, { line: 0 });
   b.position.set(s * 0.37, 0.36, 0.86); b.rotation.z = Math.PI / 2; head.add(b); return b;
 });
 const mood = P.mood;
-const browTilt = { idle: 0.1, happy: -0.15, calm: 0.05, sad: 0.45 }[mood] ?? 0;
-brows.forEach((b, i) => { b.rotation.z = Math.PI / 2 + (i ? -1 : 1) * browTilt; b.position.y += mood === "sad" ? 0.03 : 0; });
+// Expression per mood. The pet starts from the mood it showed last (saved with the
+// snapshot) and eases into the new one, so a score reads as a reaction, not a swap.
+//   brow: eyebrow slant, browY: eyebrow lift, droop: ear droop, nod: head down,
+//   tilt: head to the side, sink: head lower, blush: cheek strength
+const EXPR = {
+  idle:  { brow: 0.1,  browY: 0,    droop: 0,     nod: 0,     tilt: 0,    sink: 0,     blush: 0.7 },
+  happy: { brow: -0.2, browY: 0.03, droop: -0.14, nod: -0.06, tilt: 0,    sink: 0,     blush: 0.85 },
+  calm:  { brow: 0.06, browY: 0.02, droop: 0.06,  nod: 0.02,  tilt: 0.17, sink: 0,     blush: 0.6 },
+  sad:   { brow: 0.5,  browY: 0.04, droop: 0.45,  nod: 0.2,   tilt: 0.03, sink: -0.08, blush: 0.3 },
+};
+let prevMood = null;
+try {
+  const m = JSON.parse(sessionStorage.getItem("lsr-buddy-mood") || "null");
+  if (m && m.species === P.species && m.mood !== mood && EXPR[m.mood]) prevMood = m.mood;
+} catch (e) {}
+const FROM = EXPR[prevMood || mood] || EXPR.idle, TO = EXPR[mood] || EXPR.idle;
+const SHIFT_AT = 0.25, SHIFT_LEN = 0.7;            // seconds after the pet appears
+function exprAt(t) {
+  const k = prevMood && !reduce ? Math.min(1, Math.max(0, (t - SHIFT_AT) / SHIFT_LEN)) : 1;
+  const e = k * k * (3 - 2 * k), o = { k };
+  for (const key in TO) o[key] = FROM[key] + (TO[key] - FROM[key]) * e;
+  return o;
+}
 const mouthMat = new THREE.MeshBasicMaterial({ color: INK });
 const mouth = new THREE.Group(); mouth.position.set(0, dog ? -0.52 : -0.42, dog ? 1.0 : 0.98); head.add(mouth);
 const arc = (r, flip) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 6, 20, Math.PI), mouthMat);
   m.rotation.z = flip ? 0 : Math.PI; return m; };
 if (mood === "sad") mouth.add(arc(0.1, true)).position.y -= 0.03;
+else if (dog && mood !== "happy") for (const s of [-1, 1]) mouth.add(at(arc(0.085, false), s * 0.085, 0, 0));  // "w"
 else if (dog) {
-  mouth.add(arc(mood === "happy" ? 0.16 : 0.11, false));
+  mouth.add(arc(0.16, false));
   if (mood === "happy") mouth.add(sc(at(part(S(0.09), 0xff8fa3, { line: 0.02 }), 0, -0.16, -0.02), 1, 1.3, 0.5));
 } else for (const s of [-1, 1]) mouth.add(at(arc(0.075, false), s * 0.075, 0, 0));
-const blush = new THREE.MeshBasicMaterial({ color: 0xff9fb2, transparent: true, opacity: mood === "sad" ? 0.35 : 0.7 });
+const blush = new THREE.MeshBasicMaterial({ color: 0xff9fb2, transparent: true, opacity: FROM.blush });
 for (const s of [-1, 1]) {
   const c = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), blush);
   c.position.set(s * 0.62, -0.18, 0.74); c.rotation.y = s * 0.6; head.add(c);
@@ -208,21 +269,42 @@ if (senior) {   // little round glasses
   head.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 6), gm), 0, 0.12, 1.0)).children.at(-1).rotation.z = Math.PI / 2;
 }
 // ears
-const droop = { idle: 0, happy: -0.1, calm: 0.05, sad: 0.35 }[mood] ?? 0;
 const ears = [-1, 1].map(s => {
   const pv = new THREE.Group(); head.add(pv);
   if (dog) {
     pv.position.set(s * 0.78, 0.55, 0);
     const e = sc(at(part(S(0.42), coat.pattern === "tricolor" ? earCol : (patch && s > 0 ? patch : dark)), 0, -0.48, 0), 0.62, 1.05, 0.32);
-    pv.add(e); pv.userData.rest = s * (0.28 + droop);
+    pv.add(e); pv.userData.rest = d => s * (0.28 + d);
   } else {
     pv.position.set(s * 0.55, 0.72, 0);
     const e = at(part(new THREE.ConeGeometry(0.36, 0.7, 24), earCol), 0, 0.3, 0); pv.add(e);
     pv.add(sc(at(part(new THREE.ConeGeometry(0.2, 0.42, 20), 0xf7b3c2, { line: 0 }), 0, 0.24, 0.17), 1, 1, 0.4));
-    pv.userData.rest = -s * (0.32 + droop * 1.2);
+    pv.userData.rest = d => -s * (0.32 + d * 1.2);
   }
-  pv.rotation.z = pv.userData.rest; return pv;
+  pv.rotation.z = pv.userData.rest(FROM.droop); return pv;
 });
+
+// A small sign above the head that says the mood at a glance: "?" (worth watching)
+// or a worried drop (needs extra help). Low risk gets hearts and a hop instead.
+function badge(draw) {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  draw(c.getContext("2d"));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  sp.scale.setScalar(0.001); scene.add(sp); return sp;
+}
+const sign = mood === "calm" ? badge(g => {
+  g.fillStyle = "#5b6ee1"; g.strokeStyle = "#2d2a45"; g.lineWidth = 8;
+  g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = "#fff"; g.font = "bold 76px Fredoka, Nunito, sans-serif"; g.textAlign = "center";
+  g.textBaseline = "middle"; g.fillText("?", 64, 70);
+}) : mood === "sad" ? badge(g => {
+  g.fillStyle = "#8fd0f5"; g.strokeStyle = "#2d2a45"; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(64, 10); g.bezierCurveTo(30, 60, 22, 82, 40, 104);
+  g.bezierCurveTo(54, 120, 74, 120, 88, 104); g.bezierCurveTo(106, 82, 98, 60, 64, 10);
+  g.fill(); g.stroke();
+}) : null;
+// "?" over the left ear, the worried drop by the right one (as in the flat drawing)
+const SIGN_POS = mood === "calm" ? [-1.05, 1.3, 0.3] : [1.0, 1.0, 0.7];
 
 // ---- ground shadow ----
 const cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -244,8 +326,10 @@ function burst(n, col = 0xff7a93) {
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(heartGeo, new THREE.MeshToonMaterial({ color: col, gradientMap: steps, transparent: true }));
     m.scale.setScalar(0.16 + Math.random() * 0.1);
-    m.position.set((Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 0.4, 0.4);
-    m.userData = { vx: (Math.random() - 0.5) * 0.9, vy: 1 + Math.random() * 0.8, life: 0, spin: (Math.random() - 0.5) * 3 };
+    // beside the head and in front of the pet, so the pet never hides them
+    const side = Math.random() < 0.5 ? -1 : 1;
+    m.position.set(side * (1.05 + Math.random() * 0.5), 0.45 + Math.random() * 0.45, 1.3);
+    m.userData = { vx: side * Math.random() * 0.25, vy: 0.35 + Math.random() * 0.25, life: 0, spin: (Math.random() - 0.5) * 3 };
     scene.add(m); hearts.push(m);
   }
 }
@@ -254,40 +338,93 @@ function burst(n, col = 0xff7a93) {
 function resize() {
   const w = wrap.clientWidth;
   renderer.setSize(w, H); camera.aspect = w / H;
-  // keep the pet in the left 58% so the speech bubble has room on the right
-  const fit = Math.max(8.2, 9.6 * (1.1 / Math.min(1.1, camera.aspect)));
-  camera.position.set(0, 0.25, fit); camera.lookAt(0, -0.55, 0);
-  camera.setViewOffset(w, H, w * 0.13, 0, w, H);
+  // a little farther and aimed a little higher than the pet's centre: room above the
+  // head for the hop and the hearts, so neither leaves the frame
+  const fit = Math.max(8.8, 10.6 * (1.1 / Math.min(1.1, camera.aspect)));
+  camera.position.set(0, 0.35, fit); camera.lookAt(0, -0.35, 0);
+  camera.clearViewOffset();               // centred in the card
   camera.updateProjectionMatrix();
 }
 resize(); window.addEventListener("resize", resize);
 
+// ---- render loop: full speed only while something is happening ----
+// Rendering every frame forever kept the page's main thread busy (this iframe shares it
+// with the app), so the loop runs while the pet is active: the first few seconds, while
+// the pointer is over it, after a click, and while hearts are in the air. Otherwise it
+// naps: the last frame stays on screen and the pet wakes briefly every few seconds to
+// blink. It stops completely while scrolled out of view or in a hidden browser tab.
+const clock = new THREE.Clock();
+const ACTIVE_START = 4, ACTIVE_POINTER = 2, ACTIVE_CLICK = 3, NAP_WAKE = 0.6;
+let activeUntil = ACTIVE_START, running = false, onScreen = true, napTimer = null;
+function kick() {
+  if (running || !onScreen || document.hidden) return;
+  running = true; clock.getDelta(); requestAnimationFrame(frame);
+}
+function wake(sec) { activeUntil = Math.max(activeUntil, clock.getElapsedTime() + sec); kick(); }
+// Save the pet as it is now for the next reload; called right after a render.
+function snapshot() {
+  try {
+    const img = renderer.domElement.toDataURL("image/webp", 0.85);
+    sessionStorage.setItem("lsr-snap-buddy", JSON.stringify({ w: wrap.clientWidth, img }));
+    sessionStorage.setItem("lsr-buddy-mood", JSON.stringify({ mood, species: P.species }));
+    // Also behind this frame in the app page (theme.css), for the moment between the old
+    // frame going away and the new one drawing anything.
+    try { parent.document.documentElement.style.setProperty("--lsr-buddy-snap", `url("${img}")`); } catch (e) {}
+  } catch (e) {}
+}
+function nap() {           // between wakes, schedule the next blink
+  clearTimeout(napTimer);
+  if (reduce) return;
+  napTimer = setTimeout(() => { nextBlink = 0; wake(NAP_WAKE); }, 3000 + Math.random() * 2500);
+}
+new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) kick(); }).observe(wrap);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
+
 let px = 0, py = 0, jump = -1, joy = 0;
 wrap.addEventListener("pointermove", e => {
   const r = wrap.getBoundingClientRect();
-  px = ((e.clientX - r.left) / r.width - 0.37) * 2; py = ((e.clientY - r.top) / r.height - 0.45) * 2;
+  px = ((e.clientX - r.left) / r.width - 0.5) * 2; py = ((e.clientY - r.top) / r.height - 0.45) * 2;
+  wake(ACTIVE_POINTER);
 });
-wrap.addEventListener("pointerleave", () => { px = py = 0; });
-wrap.addEventListener("click", () => { jump = 0; joy = 1.2; burst(6); });
+wrap.addEventListener("pointerleave", () => { px = py = 0; wake(1); });
+wrap.addEventListener("click", () => { jump = 0; joy = 1.2; burst(6); wake(ACTIVE_CLICK); });
 
-const clock = new THREE.Clock();
 let nextBlink = 1.5, blinkT = -1, nextHeart = 2;
-if (mood === "happy" && !reduce) setTimeout(() => burst(5), 900);
+if (mood === "happy" && !reduce && !prevMood) setTimeout(() => { burst(5); wake(2); }, 900);
+let reacted = !prevMood, wobble = 0;   // the reaction plays once, when the new mood has set in
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   const wagSpeed = { happy: 14, idle: 8, calm: 6, sad: 2.5 }[mood] ?? 6;
   const live = reduce ? 0 : 1;
   // breathe, look at the pointer, wag
   pet.position.y = live * Math.sin(t * 2.2) * 0.04;
-  if (jump >= 0) { jump += dt; const k = jump / 0.6; pet.position.y += Math.sin(Math.min(1, k) * Math.PI) * 0.7;
+  if (jump >= 0) { jump += dt; const k = jump / 0.6; pet.position.y += Math.sin(Math.min(1, k) * Math.PI) * 0.32;
     pet.rotation.z = Math.sin(Math.min(1, k) * Math.PI * 2) * 0.08; if (k >= 1) { jump = -1; pet.rotation.z = 0; } }
-  const tilt = mood === "sad" ? 0.12 : 0;
+  const ex = exprAt(t);
+  if (!reacted && ex.k >= 1) {             // react to the new mood
+    reacted = true;
+    if (mood === "happy") { jump = 0; burst(5); wake(2.5); }
+    else if (mood === "calm") { wobble = 1; wake(2); }
+    else wake(1.5);
+  }
+  if (wobble > 0) wobble = Math.max(0, wobble - dt * 1.4);
   neck.rotation.y += ((px * 0.5 + live * Math.sin(t * 0.5) * 0.12) - neck.rotation.y) * 0.08;
-  neck.rotation.x += ((py * 0.25 + tilt) - neck.rotation.x) * 0.08;
-  neck.rotation.z = live * Math.sin(t * 0.9) * (mood === "sad" ? 0.03 : 0.07) + (mood === "calm" ? 0.08 : 0);
+  neck.rotation.x += ((py * 0.25 + ex.nod) - neck.rotation.x) * 0.08;
+  neck.rotation.z = live * Math.sin(t * 0.9) * (mood === "sad" ? 0.03 : 0.07) + ex.tilt
+    + wobble * Math.sin(wobble * 18) * 0.12;
+  head.position.y = 0.6 + ex.sink;
+  brows.forEach((b, i) => { b.rotation.z = Math.PI / 2 + (i ? -1 : 1) * ex.brow; b.position.y = 0.36 + ex.browY; });
+  blush.opacity = ex.blush;
+  mouth.scale.setScalar(prevMood ? 0.35 + 0.65 * Math.min(1, ex.k * 1.4) : 1);
+  if (sign) {                              // the mood sign pops in once the mood has set in
+    const pop = Math.min(1, Math.max(0, (t - SHIFT_AT - (prevMood ? SHIFT_LEN : 0.2)) / 0.35));
+    const sz = 0.62 * (pop < 1 ? 1 - Math.pow(1 - pop, 3) * 1.0 + Math.sin(pop * Math.PI) * 0.15 : 1);
+    sign.scale.setScalar(Math.max(0.001, sz));
+    sign.position.set(SIGN_POS[0], SIGN_POS[1] + live * Math.sin(t * 2) * 0.05 + pet.position.y, SIGN_POS[2]);
+  }
   tailPivot.rotation.z = live * Math.sin(t * wagSpeed) * (dog ? 0.55 : 0.18) * (joy > 0 ? 1.6 : 1);
   if (!dog) tailPivot.rotation.y = live * Math.sin(t * 1.3) * 0.3;
-  ears.forEach((e, i) => { e.rotation.z = e.userData.rest + live * Math.sin(t * 3 + i) * 0.04 * (dog ? 1 : 0.5); });
+  ears.forEach((e, i) => { e.rotation.z = e.userData.rest(ex.droop) + live * Math.sin(t * 3 + i) * 0.04 * (dog ? 1 : 0.5); });
   // blink (or squint with joy after a click)
   if (t > nextBlink && blinkT < 0) { blinkT = 0; nextBlink = t + 2 + Math.random() * 3; }
   let ey = 1;
@@ -299,14 +436,19 @@ function frame() {
   for (let i = hearts.length - 1; i >= 0; i--) {
     const h = hearts[i], u = h.userData; u.life += dt;
     h.position.x += u.vx * dt; h.position.y += u.vy * dt; h.rotation.y += u.spin * dt;
-    h.material.opacity = Math.max(0, 1 - u.life / 1.6);
-    if (u.life > 1.6) { scene.remove(h); h.material.dispose(); hearts.splice(i, 1); }
+    // fade in, then out from 0.7 s: gone at 1.3 s, before reaching the top of the frame
+    h.material.opacity = Math.min(1, u.life / 0.2) * Math.max(0, Math.min(1, (1.3 - u.life) / 0.6));
+    if (u.life > 1.3) { scene.remove(h); h.material.dispose(); hearts.splice(i, 1); }
   }
   renderer.render(scene, camera);
   if (!wrap.classList.contains("ready")) wrap.classList.add("ready");
-  requestAnimationFrame(frame);
+  dropGhost();                        // the new pet is up: fade the old picture out
+  const busy = !reduce && (t < activeUntil || jump >= 0 || joy > 0 || blinkT >= 0 || hearts.length
+                         || ex.k < 1 || wobble > 0);
+  if (busy && onScreen && !document.hidden) requestAnimationFrame(frame);
+  else { running = false; snapshot(); nap(); }
 }
-frame();
+running = true; frame();
 </script>
 </body>
 </html>

@@ -7,7 +7,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
   :root { --ink: #2d2a45; --ink-soft: #6d6a85; --rule: #e8e4f2; --coral: #ef6461; }
-  html, body { margin: 0; background: transparent; color: var(--ink);
+  /* opaque (the panel's white): the last picture behind this frame must not show through */
+  html, body { margin: 0; background: #fff; color: var(--ink);
     font-family: 'Nunito', system-ui, sans-serif; overflow: hidden;
     user-select: none; -webkit-user-select: none; }
   #wrap { position: relative; width: 100%; height: __HEIGHT__px; cursor: grab; }
@@ -17,7 +18,7 @@
     pointer-events: none; }
   .key b { display: block; font-size: 14px; color: var(--ink); }
   .key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
-  #k-up { top: 2px; display: flex; gap: 18px; flex-wrap: wrap; color: var(--ink); }
+  #k-up, #ghost .g-k-up { top: 2px; display: flex; gap: 18px; flex-wrap: wrap; color: var(--ink); }
   .tick { position: absolute; font-size: 12px; color: var(--ink-soft); transform: translate(-50%, 4px);
     pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .lane { position: absolute; transform: translate(-100%, -50%); font-size: 12.5px; color: var(--ink);
@@ -25,10 +26,10 @@
   .lane span { display: block; color: var(--ink-soft); font-size: 11.5px; }
   #axis-title { position: absolute; right: 0; top: 20px; font-size: 12px; color: var(--ink-soft);
     pointer-events: none; }
-  #tag { position: absolute; transform: translate(-50%, -100%); background: var(--coral); color: #fff;
+  #tag, #ghost .g-tag { position: absolute; transform: translate(-50%, -100%); background: var(--coral); color: #fff;
     padding: 5px 10px 6px; border-radius: 6px; font-size: 14px; font-weight: 700; white-space: nowrap;
     pointer-events: none; opacity: 0; transition: opacity .5s ease; }
-  #tag::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px;
+  #tag::after, #ghost .g-tag::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px;
     background: var(--coral); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
   #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--rule);
     border-radius: 8px; padding: 8px 11px; font-size: 13px; line-height: 1.4; opacity: 0;
@@ -47,6 +48,10 @@
   #paws.wait svg { animation: pawwait 1.4s ease-in-out infinite; }
   @keyframes pawwait { 0%, 100% { fill: #e4dff2; } 30% { fill: #8e9cf0; } }
   #pct { font-variant-numeric: tabular-nums; color: var(--ink); }
+  /* last picture of the field, shown while a reloaded copy builds (see the scripts) */
+  #ghost { position: absolute; inset: 0; z-index: 3; pointer-events: none; transition: opacity .35s ease; }
+  #ghost img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #wrap.ghosted #status { display: none; }
 </style>
 </head>
 <body>
@@ -59,7 +64,22 @@
   <div id="axis-title">Left to right: model score, the chance of staying over 30 days</div>
   <div id="tag"></div>
   <div id="tip"></div>
+  <div id="ghost" hidden></div>
 </div>
+<script>
+// Streamlit reloads this whole page whenever its data changes (every score). Until the
+// new copy has drawn its first frame, show the picture the last copy saved (snapshot()
+// below), so the panel does not go blank and the labels do not pop in again.
+(function () {
+  try {
+    var s = JSON.parse(sessionStorage.getItem("lsr-snap-herd") || "null");
+    var wrap = document.getElementById("wrap"), g = document.getElementById("ghost");
+    if (!s || Math.abs(s.w - wrap.clientWidth) > 2) return;     // other width: skip
+    g.innerHTML = '<img alt="" src="' + s.img + '">' + s.html;
+    g.hidden = false; wrap.classList.add("ghosted");
+  } catch (e) {}
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -72,7 +92,14 @@ const fmtPct = p => p < 0.01 ? "<1%" : Math.round(p * 100) + "%";
 // The field needs WebGL and three.js from the jsDelivr CDN. If either is missing, say so
 // in the panel instead of leaving it blank; the rest of the page works without it.
 const statusEl = document.getElementById("status");
+const ghost = document.getElementById("ghost");
+function dropGhost() {
+  if (ghost.hidden) return;
+  wrap.classList.remove("ghosted"); ghost.style.opacity = 0;
+  setTimeout(() => { ghost.hidden = true; ghost.innerHTML = ""; }, 400);
+}
 function fail(reason) {
+  ghost.hidden = true; wrap.classList.remove("ghosted");
   statusEl.textContent = "The 3D view is not available: " + reason +
     " The risk, factors and similar animals below do not need it.";
   for (const id of ["k-up", "hint", "axis-title"]) document.getElementById(id).style.display = "none";
@@ -381,6 +408,22 @@ let seen = false;
 try { seen = sessionStorage.getItem("lsr-herd-seen") === "1"; sessionStorage.setItem("lsr-herd-seen", "1"); } catch (e) {}
 let tStart = reduce ? 0 : (seen ? 4.2 : (A ? 1.8 : 0));     // a first-time score also skips most of it
 const INTRO = reduce ? 0 : (seen ? (A ? tStart + 0.15 : tStart) : (A ? 2.4 : 4.4));
+// Save what is on screen (picture + labels) for the next reload; called right after a
+// render, while the frame can still be read without preserveDrawingBuffer.
+function snapshot() {
+  try {
+    const img = renderer.domElement.toDataURL("image/webp", 0.85);
+    const html = [...wrap.children].filter(e => e.matches(".lane, .tick, #tag, #k-up")).map(e => {
+      const c = e.cloneNode(true);
+      if (c.id) { c.classList.add("g-" + c.id); c.removeAttribute("id"); }
+      return c.outerHTML;
+    }).join("");
+    sessionStorage.setItem("lsr-snap-herd", JSON.stringify({ w: wrap.clientWidth, img, html }));
+    // Also behind this frame in the app page (theme.css), for the moment between the old
+    // frame going away and the new one drawing anything.
+    try { parent.document.documentElement.style.setProperty("--lsr-herd-snap", `url("${img}")`); } catch (e) {}
+  } catch (e) {}
+}
 let running = false;
 function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
 let idleUntil = 0;
@@ -399,7 +442,9 @@ function frame() {
   }
   overlay();
   renderer.render(scene, camera);
-  if (t < INTRO + 2.2 || dragging) requestAnimationFrame(frame); else running = false;
+  dropGhost();                        // the new picture is up: fade the old one out
+  if (t < INTRO + 2.2 || dragging) requestAnimationFrame(frame);
+  else { running = false; snapshot(); }
 }
 resize(); placeCamera(); kick();
 let lastW = wrap.clientWidth;
